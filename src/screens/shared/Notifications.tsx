@@ -3,9 +3,8 @@ import { useNavigate } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { relTime } from "../../lib/format";
 import type { NotificationItem, NotificationsResponse } from "../../lib/types";
-import { Empty, ErrorState, Page, Section, SkeletonPage, Spinner, useToast } from "../../components/kit";
+import { Empty, ErrorState, Page, Section, SkeletonPage, Spinner, useToast, UNREAD_KEY } from "../../components/kit";
 import { Icon, type IconName } from "../../components/icons";
-import { UNREAD_KEY } from "../../components/Bell";
 import { Swipeable, type RowAction } from "../../components/Swipeable";
 import { useT } from "../../lib/i18n";
 

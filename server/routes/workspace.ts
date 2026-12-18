@@ -1,13 +1,11 @@
 import type { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
 import { db, properties, units, tenancies } from "../db/index.ts";
-import { actorOf, roles, type Env } from "../core/auth.ts";
-import type { Actor } from "../core/access.ts";
+import { actorOf, roles, type Env, type Actor } from "../core/auth.ts";
 import { activeTenancyByUnit, ensureCharges, loadWorkspace, logActivity } from "../domain/data.ts";
 import { body } from "../core/http.ts";
-import { isUniqueConflict } from "../core/idempotency.ts";
+import { isUniqueConflict, cleanInt, cleanStr, idParam, cleanLine } from "../core/util.ts";
 import { nameKey, unitKey } from "../../shared/validate.ts";
-import { cleanInt, cleanStr, idParam, cleanLine } from "../core/util.ts";
 
 const PROPERTY_TAKEN = "You already have a property with this name.";
 

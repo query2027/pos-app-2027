@@ -28,6 +28,7 @@ export function PdfButton({
   className?: string;
 }) {
   const toast = useToast();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -50,7 +51,7 @@ export function PdfButton({
         <Spinner />
       ) : (
         <>
-          <I.receipt /> {label}
+          <I.receipt /> {t(label)}
         </>
       )}
     </button>

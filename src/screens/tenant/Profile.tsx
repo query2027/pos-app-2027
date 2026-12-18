@@ -1,6 +1,6 @@
 import { useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { dateLabel, firstName, ordinal, phoneLabel, rupees } from "../../lib/format";
+import { dateLabel, dueDayLabel, firstName, phoneLabel, rupees } from "../../lib/format";
 import { telLink, whatsappLink } from "../../lib/links";
 import type { TenantHome } from "../../lib/types";
 import { ErrorState, Page, Row, Section, SkeletonPage } from "../../components/kit";
@@ -73,10 +73,10 @@ export default function Profile() {
           <div className="list">
             <Row title={data.unit?.label ?? tx("Unit")} sub={data.property?.address || data.property?.name} value={data.unit?.type} />
             <Row title="Monthly rent" value={<span className="num">{rupees(tn.rent)}</span>} />
-            <Row title="Due day" value={`${ordinal(tn.dueDay)} of each month`} />
+            <Row title="Due day" value={dueDayLabel(tn.dueDay)} />
             <Row title="Deposit" value={<span className="num">{rupees(tn.deposit)}</span>} />
             <Row title="Started" value={dateLabel(tn.startDate, true)} />
-            <Row title="Ends" value={tn.endDate ? dateLabel(tn.endDate, true) : "Ongoing"} />
+            <Row title="Ends" value={tn.endDate ? dateLabel(tn.endDate, true) : tx("Ongoing")} />
           </div>
         </Section>
       )}

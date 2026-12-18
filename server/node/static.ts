@@ -2,10 +2,6 @@ import { readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, join, resolve, sep } from "node:path";
 
-// Serves the built app (dist/) the way Cloudflare's static assets do: public/_headers rules are applied,
-// unknown navigations fall back to index.html so client-side routes survive a refresh, and files are
-// revalidated with an ETag. Used only by the Node runtime (server/node/index.ts); Cloudflare serves assets itself.
-
 export interface HeaderRule {
   pattern: RegExp;
   headers: [name: string, value: string][];
@@ -20,7 +16,7 @@ function patternToRegExp(pattern: string): RegExp {
   return new RegExp(`^${body}$`);
 }
 
-export function parseHeaders(text: string): HeaderRule[] {
+function parseHeaders(text: string): HeaderRule[] {
   const rules: HeaderRule[] = [];
   let current: HeaderRule | null = null;
   for (const line of text.split(/\r?\n/)) {

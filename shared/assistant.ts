@@ -3,8 +3,6 @@ import { MONTHS_EN, daysBetween, firstName, rupees } from "./format.ts";
 export type Lang = "en" | "hi";
 export type Tone = "friendly" | "firm";
 
-export { firstName };
-
 const MONTHS_HI = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"];
 function monthText(m: string, lang: Lang = "en") {
   const i = Number(m.slice(5, 7)) - 1;

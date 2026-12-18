@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, insightCache } from "../db/index.ts";
-import { buildInsights, insightAlerts, type Insight } from "../../shared/smart/insights.ts";
+import { buildInsights, insightAlerts, type Insight } from "../../shared/insights.ts";
 import { loadLedger, loadWorkspace, type LedgerRow, type Workspace } from "./data.ts";
 import { syncVersion } from "./proofs.ts";
 import { announce } from "./notifications.ts";

@@ -2,7 +2,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { charges, db, documents, paymentBatches, payments, profiles, properties, tenancies, tenants, units } from "../db/index.ts";
 import type { AgreementModel, ReceiptLine, ReceiptModel } from "../../shared/pdf/models.ts";
 import { batchInfo } from "./data.ts";
-import { signedCode } from "../core/codes.ts";
+import { signedCode } from "../core/http.ts";
 import { defaultLeaseEnd, todayIST } from "../core/util.ts";
 import { effectiveRates, receiptNumber, rupeesInWords } from "./billing.ts";
 

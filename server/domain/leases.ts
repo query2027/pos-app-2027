@@ -1,10 +1,9 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { charges, db, leaseTerms, payments, tenancies, tenants } from "../db/index.ts";
 import { addDays, daysBetween, defaultLeaseEnd, monthOf, todayIST } from "../core/util.ts";
-import { flow } from "./automations.ts";
+import { flow, prorateRule, reproratedAmount } from "./automations.ts";
 import { isHoldover, type Workspace } from "./data.ts";
 import { notify, tenantRecipients, type NotifyInput } from "./notifications.ts";
-import { prorateRule, reproratedAmount } from "./prorate.ts";
 
 type Tenancy = typeof tenancies.$inferSelect;
 type LeaseTerm = typeof leaseTerms.$inferSelect;

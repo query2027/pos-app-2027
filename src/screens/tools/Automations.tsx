@@ -8,7 +8,7 @@ import type { AutomationsResponse, Flow, FlowKey, ReminderItem, RemindersRespons
 import { ErrorState, Field, FormError, Page, Row, Section, Segmented, Skeleton, Toggle, useToast } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import "../../styles/owner.css";
-import { useT } from "../../lib/i18n";
+import { tr, useT } from "../../lib/i18n";
 
 const STEPS: {
   icon: IconName;
@@ -47,30 +47,35 @@ const STEPS: {
 ];
 
 const RUN: Record<string, { label: (n: string | null) => string; bg: string }> = {
-  receipt: { label: () => "Receipt issued for a payment", bg: "var(--teal)" },
-  bill: { label: () => "Meter bill added to rent", bg: "var(--green)" },
+  receipt: { label: () => tr("Receipt issued for a payment"), bg: "var(--teal)" },
+  bill: { label: () => tr("Meter bill added to rent"), bg: "var(--green)" },
   charges: {
-    label: (n) => `${n ?? "New"} rent ${n === "1" ? "charge" : "charges"} created for the month`,
+    label: (n) =>
+      n === "1"
+        ? tr("1 rent charge created for the month")
+        : n
+          ? tr("{n} rent charges created for the month", { n })
+          : tr("New rent charges created for the month"),
     bg: "var(--accent)",
   },
   reminders: {
-    label: (n) => `${n ?? "Some"} ${n === "1" ? "reminder" : "reminders"} ready to send`,
+    label: (n) => (n === "1" ? tr("1 reminder ready to send") : n ? tr("{n} reminders ready to send", { n }) : tr("Some reminders ready to send")),
     bg: "#25d366",
   },
   late_fee: {
-    label: (n) => `${n ?? "A"} late ${n === "1" ? "fee" : "fees"} added`,
+    label: (n) => (n && n !== "1" ? tr("{n} late fees added", { n }) : tr("A late fee added")),
     bg: "var(--red)",
   },
   recurring_expense: {
-    label: (n) => `${n ?? "Some"} recurring ${n === "1" ? "expense" : "expenses"} logged`,
+    label: (n) => (n === "1" ? tr("1 recurring expense logged") : n ? tr("{n} recurring expenses logged", { n }) : tr("Some recurring expenses logged")),
     bg: "var(--indigo)",
   },
   lease_alert: {
-    label: (n) => `${n ?? "A"} lease expiry ${n === "1" ? "alert" : "alerts"} sent`,
+    label: (n) => (n && n !== "1" ? tr("{n} lease expiry alerts sent", { n }) : tr("A lease expiry alert sent")),
     bg: "var(--orange)",
   },
   end_tenancy: {
-    label: (n) => `${n ?? "A"} ${n === "1" ? "tenancy" : "tenancies"} ended at move-out`,
+    label: (n) => (n && n !== "1" ? tr("{n} tenancies ended at move-out", { n }) : tr("A tenancy ended at move-out")),
     bg: "var(--purple)",
   },
 };
@@ -108,7 +113,7 @@ export default function Automations() {
           config: { ...f.config, ...patch.config },
         },
       });
-      if (patch.enabled !== undefined) toast(patch.enabled ? `${f.title} is on` : `${f.title} is off`);
+      if (patch.enabled !== undefined) toast(tr(patch.enabled ? "{value} is on" : "{value} is off", { value: tr(f.title) }));
       invalidate("/api/automations", "/api/reminders", "/api/meters");
     } catch (e) {
       setLocal((l) => {
@@ -147,10 +152,10 @@ export default function Automations() {
                         </span>
                         <span className="grow">
                           <span className="t-callout w6" style={{ display: "block" }}>
-                            {s.title}
+                            {t(s.title)}
                           </span>
                           <span className="t-foot c2" style={{ display: "block" }}>
-                            {lit ? s.sub : t("Switched off")}
+                            {lit ? t(s.sub) : t("Switched off")}
                           </span>
                         </span>
                       </div>
@@ -358,20 +363,20 @@ function StepperRow({
   return (
     <div className="row">
       <span className="grow">
-        <span className="title">{label}</span>
+        <span className="title">{t(label)}</span>
       </span>
       <span className="end">
         <span className="stepper">
-          <button type="button" aria-label={t("Fewer {unit}s", { unit })} disabled={busy || value <= min} onClick={() => onChange(value - 1)}>
+          <button type="button" aria-label={t("Fewer {unit}s", { unit: t(unit) })} disabled={busy || value <= min} onClick={() => onChange(value - 1)}>
             −
           </button>
           <b aria-live="polite">{value}</b>
-          <button type="button" aria-label={t("More {unit}s", { unit })} disabled={busy || value >= max} onClick={() => onChange(value + 1)}>
+          <button type="button" aria-label={t("More {unit}s", { unit: t(unit) })} disabled={busy || value >= max} onClick={() => onChange(value + 1)}>
             +
           </button>
         </span>
         <span className="t-sub c2" style={{ minWidth: 34 }}>
-          {value === 1 ? unit : `${unit}s`}
+          {t(value === 1 ? unit : `${unit}s`)}
         </span>
       </span>
     </div>

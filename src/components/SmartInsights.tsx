@@ -1,9 +1,10 @@
-import { useMemo, useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Section } from "./kit";
 import { I, Icon, type IconName } from "./icons";
 import { Swipeable } from "./Swipeable";
-import { buildInsights, hiddenInsights, hideInsight, type Insight, type InsightKind } from "../lib/smart/insights";
+import { Stack } from "./Stack";
+import { buildInsights, hiddenInsights, hideInsight, type Insight, type InsightKind } from "../lib/insights";
 import { daysFromToday, firstName, todayISO } from "../lib/format";
 import { reminderText, upcomingReminderText, whatsappLink } from "../lib/links";
 import { haptic } from "../lib/ui/perf";
@@ -52,7 +53,7 @@ export function SmartInsights({
         )
       }
     >
-      <div className="insights">
+      <InsightPile bare={bare}>
         {shown.map((i) => (
           <Swipeable
             key={i.id}
@@ -72,9 +73,18 @@ export function SmartInsights({
             <InsightCard insight={i} owner={owner} />
           </Swipeable>
         ))}
-      </div>
+      </InsightPile>
       <div className="insight-foot">{t("Worked out on this phone from your rent ledger. Swipe a card away to hide it.")}</div>
     </Section>
+  );
+}
+
+function InsightPile({ bare, children }: { bare: boolean; children: ReactNode }) {
+  if (!bare) return <div className="insights">{children}</div>;
+  return (
+    <Stack label="Smart insights" icon={<I.sparkle style={{ color: "var(--purple)" }} />}>
+      {children}
+    </Stack>
   );
 }
 

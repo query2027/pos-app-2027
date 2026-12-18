@@ -1,9 +1,10 @@
-import { base64url, fromBase64url } from "./crypto.ts";
 import { cleanText, isoDate, parseWhole } from "../../shared/validate.ts";
-import { daysBetween } from "../../shared/format.ts";
+import { addDays, daysBetween } from "../../shared/format.ts";
+import pkg from "../../package.json" with { type: "json" };
+
 export { cleanLine, idParam } from "../../shared/validate.ts";
-export { hashPin, verifyPin } from "./crypto.ts";
-export { daysBetween };
+
+export { addDays, daysBetween };
 
 const enc = new TextEncoder();
 
@@ -32,9 +33,6 @@ export function chargeDueDate(month: string, dueDay: number, startDate: string):
 }
 export function defaultLeaseEnd(startDate: string): string {
   return addDays(dueDateFor(addMonths(monthOf(startDate), 11), Number(startDate.slice(8, 10))), -1);
-}
-export function addDays(d: string, n: number): string {
-  return new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
 }
 
 type ChargeStatus = "upcoming" | "due" | "partial" | "awaiting" | "paid" | "overdue";
@@ -132,4 +130,130 @@ export function optionalDate(v: unknown, fallback: string): string | null {
 }
 export function oneOf<T extends string>(v: unknown, opts: readonly T[]): T | null {
   return typeof v === "string" && (opts as readonly string[]).includes(v) ? (v as T) : null;
+}
+
+const MAX_ITERATIONS = 100_000;
+const PIN_ITERATIONS = 1_000;
+
+export function base64url(b: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+export function fromBase64url(s: string): Uint8Array {
+  const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0));
+}
+
+async function derive(secret: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret.normalize("NFKC")), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations }, key, 256);
+  return new Uint8Array(bits);
+}
+
+export async function hashPin(pin: string): Promise<string> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  return `p1$${PIN_ITERATIONS}$${base64url(salt)}$${base64url(await derive(pin, salt, PIN_ITERATIONS))}`;
+}
+
+export async function verifyPin(pin: string, stored: string): Promise<boolean> {
+  const [tag, iter, salt, hash] = stored.split("$");
+  const n = Number(iter);
+  if (tag !== "p1" || !salt || !hash || !Number.isInteger(n) || n < 1 || n > MAX_ITERATIONS) return false;
+  const expected = fromBase64url(hash);
+  const actual = await derive(pin, fromBase64url(salt), n);
+  if (actual.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < actual.length; i++) diff |= actual[i] ^ expected[i];
+  return diff === 0;
+}
+
+export async function sha256(s: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+  return Array.from(d, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+export function offlineKey(v: unknown): string | null {
+  return typeof v === "string" && /^[\w-]{8,64}$/.test(v) ? v : null;
+}
+
+export function pgErrorOf(e: unknown): { code?: string; constraint_name?: string; message?: string } | null {
+  for (let cur = e, depth = 0; cur && typeof cur === "object" && depth < 5; depth++) {
+    const c = cur as { code?: unknown; cause?: unknown };
+    if (typeof c.code === "string" && /^[0-9A-Z]{5}$/.test(c.code)) return cur as never;
+    cur = c.cause;
+  }
+  return null;
+}
+
+export function isClientKeyConflict(e: unknown): boolean {
+  const pg = pgErrorOf(e);
+  if (!pg || pg.code !== "23505") return false;
+  return /client_key/i.test(pg.constraint_name ?? "") || /client_key/i.test(pg.message ?? "");
+}
+
+export const KEY_TAKEN = "This entry was already saved by someone else. Discard it and add it again.";
+
+export function isUniqueConflict(e: unknown, index: string): boolean {
+  const pg = pgErrorOf(e);
+  if (!pg || pg.code !== "23505") return false;
+  return pg.constraint_name === index || (pg.message ?? "").includes(`"${index}"`);
+}
+
+export interface RequestGeo {
+  city?: unknown;
+  region?: unknown;
+  country?: unknown;
+}
+
+const MAX = 80;
+const part = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 40) : "");
+
+let countries: Intl.DisplayNames | null | undefined;
+function countryName(code: string): string {
+  if (!/^[A-Z]{2}$/.test(code) || code === "XX" || code === "T1") return "";
+  if (countries === undefined) {
+    try {
+      countries = new Intl.DisplayNames(["en"], { type: "region" });
+    } catch {
+      countries = null;
+    }
+  }
+  return countries?.of(code) ?? code;
+}
+
+export function locationLabel(cf: RequestGeo | null | undefined): string {
+  if (!cf) return "";
+  const country = countryName(part(cf.country).toUpperCase());
+  const place = part(cf.city) || part(cf.region);
+  return [place, country]
+    .filter(Boolean)
+    .filter((v, i, all) => all.indexOf(v) === i)
+    .join(", ")
+    .slice(0, MAX);
+}
+
+export const APP_VERSION: string = pkg.version;
+
+type Bindings = Record<string, unknown>;
+let overrides: Bindings = {};
+let pagesEnv: Bindings = {};
+
+export function usePagesEnv(values: Bindings) {
+  pagesEnv = values;
+}
+
+export function setBindings(values: Bindings) {
+  overrides = { ...values };
+}
+
+function raw(name: string): unknown {
+  if (name in overrides) return overrides[name];
+  if (typeof pagesEnv[name] === "string") return pagesEnv[name];
+  return (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.[name];
+}
+
+export function env(name: string): string | undefined {
+  const v = raw(name);
+  return typeof v === "string" && v.trim() ? v.trim() : undefined;
 }

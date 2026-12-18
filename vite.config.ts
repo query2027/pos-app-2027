@@ -75,7 +75,7 @@ export default defineConfig({
         },
       },
       workbox: {
-        importScripts: ["/sw/share.js", "/sw/push.js", "/sw/sync.js"],
+        importScripts: ["/sw/handlers.js"],
         globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,webmanifest}"],
         globIgnores: ["img/og*.jpg", "sw/**", "**/noto-sans-devanagari-*.woff2"],
         runtimeCaching: [
@@ -97,7 +97,10 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
-    proxy: { "/api": { target: process.env.API_URL || "http://localhost:8787", changeOrigin: false } },
+    proxy: {
+      "/api": { target: process.env.API_URL || "http://localhost:8787", changeOrigin: false },
+      "/_supabase": { target: process.env.API_URL || "http://localhost:8787", changeOrigin: false },
+    },
   },
   build: {
     target: "es2022",

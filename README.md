@@ -45,8 +45,14 @@ npm start                 # node server/node/index.ts, serves dist/ and /api on 
 npm run start:migrate     # same, applying migrations first
 ```
 
-`npm run package:termux` writes a self-contained folder to `release/pos-v1.0.0-termux/` (single bundled `server.mjs`, the built app, migrations, `start.sh`, a Termux guide). It needs only Node on the device.
+`npm run package:termux` writes a self-contained folder to `release/pos-v1.0.0-termux/` (single bundled `server.mjs`, the built app, migrations, `start.sh`, `.env.example`). It needs only Node on the device.
 
-Local demo mode, with no Supabase at all: `npm start -- --local` (or `./start.sh --local` in the Termux folder). It runs a private PGlite database and a stand-in for Supabase Auth, both kept in `data/`, and ignores any real database settings. Delete `data/` (or run `./start.sh --reset`) to start over. Never use it for real tenants' data.
+Local demo mode, with no Supabase at all: `npm start -- --local` (or `./start.sh --local` in the Termux folder). It runs a private PGlite database and a stand-in for Supabase Auth, both kept in `data/`, and ignores any real database settings. Delete `data/` (or run `./start.sh --reset`) to start over. Never use it for real tenants' data. Open the app, create an account and choose sample data; tenant and staff accounts join through invite links and a 6-digit PIN.
 
 Node-only settings: `LOCAL_MODE`, `DATA_DIR`, `PORT`, `HOST`, `TRUST_PROXY`, `TLS_KEY`, `TLS_CERT`, `DAILY_CRON`, `MIGRATE`, `STATIC_DIR`, `MIGRATIONS_DIR`. Run the daily cycle in one place only, either the Cloudflare Cron Worker or the Node server.
+
+## Open follow-ups
+
+- Staff and tenant Settings show the phone number without the +91 prefix.
+- Phone links on Tenant detail are short tap targets on 280px-wide screens.
+- Re-check the Move-out sheet on 280px-wide screens.

@@ -1,5 +1,5 @@
 import api from "./api.ts";
-import { usePagesEnv } from "./core/env.ts";
+import { usePagesEnv } from "./core/util.ts";
 import { isPreviewPath, servePreview } from "./preview.ts";
 import { withRequestClient } from "./db/index.ts";
 

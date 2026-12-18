@@ -5,6 +5,7 @@ import { parseRentAmount, rupees } from "../../lib/format";
 import type { WorkspaceProperty, WorkspaceResponse, WorkspaceUnit } from "../../lib/types";
 import { Avatar, Empty, ErrorState, Field, FormError, NavButton, Page, Section, Sheet, Skeleton, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import "../../styles/ops.css";
 import "../../styles/owner.css";
 import { useT } from "../../lib/i18n";
@@ -198,8 +199,9 @@ function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void
   }
   async function remove() {
     if (!p) return;
-    if (!confirm) return setConfirm(true);
-    if (await s.run("del", () => api(`/api/properties/${p.id}`, { method: "DELETE" }), "Property deleted")) onDone();
+    const ok = await s.run("del", () => api(`/api/properties/${p.id}`, { method: "DELETE" }), "Property deleted");
+    setConfirm(false);
+    if (ok) onDone();
   }
 
   return (
@@ -216,24 +218,24 @@ function PropertyForm({ p, onDone }: { p?: WorkspaceProperty; onDone: () => void
       </Section>
       {p && (
         <Section>
-          <button className="btn danger" onClick={remove} disabled={!!s.busy || hasTenants}>
-            {s.busy === "del" ? (
-              <Spinner />
-            ) : confirm ? (
-              tx("Tap again to delete everything")
-            ) : (
-              <>
-                <I.trash /> {tx("Delete property")}
-              </>
-            )}
+          <button className="btn danger" onClick={() => setConfirm(true)} disabled={!!s.busy || hasTenants}>
+            <I.trash /> {tx("Delete property")}
           </button>
-          <div className="confirm-text" style={{ color: hasTenants ? "var(--label-2)" : undefined }}>
-            {hasTenants
-              ? tx("End the active tenancies before deleting this property.")
-              : confirm
-                ? tx("This removes its units, rent history, requests and expenses.")
-                : ""}
-          </div>
+          {hasTenants && (
+            <div className="confirm-text" style={{ color: "var(--label-2)" }}>
+              {tx("End the active tenancies before deleting this property.")}
+            </div>
+          )}
+          <Alert
+            open={confirm && !hasTenants}
+            title="Delete this property?"
+            message="This removes its units, rent history, requests and expenses."
+            onClose={() => setConfirm(false)}
+            actions={[
+              { label: "Cancel", tone: "cancel", run: () => setConfirm(false) },
+              { label: "Delete everything", tone: "destructive", busy: s.busy === "del", run: () => void remove() },
+            ]}
+          />
         </Section>
       )}
     </>
@@ -274,8 +276,9 @@ function UnitForm({
   }
   async function remove() {
     if (!u) return;
-    if (!confirm) return setConfirm(true);
-    if (await s.run("del", () => api(`/api/units/${u.id}`, { method: "DELETE" }), "Unit deleted")) onDone();
+    const ok = await s.run("del", () => api(`/api/units/${u.id}`, { method: "DELETE" }), "Unit deleted");
+    setConfirm(false);
+    if (ok) onDone();
   }
 
   return (
@@ -329,18 +332,19 @@ function UnitForm({
       </Section>
       {u && !u.tenancy && (
         <Section>
-          <button className="btn danger" onClick={remove} disabled={!!s.busy}>
-            {s.busy === "del" ? (
-              <Spinner />
-            ) : confirm ? (
-              tx("Tap again to delete")
-            ) : (
-              <>
-                <I.trash /> {tx("Delete unit")}
-              </>
-            )}
+          <button className="btn danger" onClick={() => setConfirm(true)} disabled={!!s.busy}>
+            <I.trash /> {tx("Delete unit")}
           </button>
-          {confirm && <div className="confirm-text">{tx("This also removes the unit's past rent history and requests.")}</div>}
+          <Alert
+            open={confirm}
+            title="Delete this unit?"
+            message="This also removes the unit's past rent history and requests."
+            onClose={() => setConfirm(false)}
+            actions={[
+              { label: "Cancel", tone: "cancel", run: () => setConfirm(false) },
+              { label: "Delete", tone: "destructive", busy: s.busy === "del", run: () => void remove() },
+            ]}
+          />
         </Section>
       )}
     </>

@@ -6,6 +6,7 @@ import { dateLabel, firstName, rupees, todayISO } from "../../lib/format";
 import type { SettlementDeduction, SettlementInfo, SettlementResponse, TenantDetailResponse } from "../../lib/types";
 import { Empty, ErrorState, Field, FormError, Page, Row, Section, Segmented, SelectField, Sheet, SkeletonPage, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { refreshRent } from "./ChargeSheet";
 import { useT } from "../../lib/i18n";
 
@@ -110,12 +111,17 @@ function SettlementView({ data, tenancyId, tenantId, cacheKey }: { data: Settlem
 
   async function finalize() {
     if (!s) return;
-    if (!confirmFinal) return setConfirmFinal(true);
     setBusy("finalize");
     try {
       const r = await api<{ appliedMonths: number }>(`/api/settlements/${s.id}/finalize`, { method: "POST" });
       refresh();
-      toast(r.appliedMonths ? `Final · deposit applied to ${r.appliedMonths} unpaid ${r.appliedMonths === 1 ? "month" : "months"}` : "Settlement is final");
+      toast(
+        r.appliedMonths === 1
+          ? tx("Final · deposit applied to 1 unpaid month")
+          : r.appliedMonths
+            ? tx("Final · deposit applied to {n} unpaid months", { n: r.appliedMonths })
+            : "Settlement is final",
+      );
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't finalise the settlement.", "alert");
     } finally {
@@ -250,9 +256,21 @@ function SettlementView({ data, tenancyId, tenantId, cacheKey }: { data: Settlem
           </div>
           {!final && (
             <>
-              <button className="btn mt12" onClick={finalize} disabled={!!busy}>
-                {busy === "finalize" ? <Spinner /> : confirmFinal ? tx("Tap again to finalise") : tx("Finalise settlement")}
+              <button className="btn mt12" onClick={() => setConfirmFinal(true)} disabled={!!busy}>
+                {tx("Finalise settlement")}
               </button>
+              <Alert
+                open={confirmFinal}
+                title="Finalise this settlement?"
+                message={tx("Finalising freezes the numbers, numbers the statement and shares it with {value}. It can't be undone.", {
+                  value: firstName(tn.tenantName),
+                })}
+                onClose={() => setConfirmFinal(false)}
+                actions={[
+                  { label: "Cancel", tone: "cancel", run: () => setConfirmFinal(false) },
+                  { label: "Finalise", busy: busy === "finalize", run: () => void finalize() },
+                ]}
+              />
               <div className="t-foot c2 mt8">
                 {tx("Finalising freezes the numbers, numbers the statement and shares it with {value}. It can't be undone.", {
                   value: firstName(tn.tenantName),

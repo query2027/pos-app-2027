@@ -1,21 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { invalidate, useApi } from "../../lib/api";
-import { dateLabel, daysFromToday, firstName, greeting, longToday, monthLabel, nextDueDate, ordinal, rupees } from "../../lib/format";
+import { dateLabel, daysFromToday, dueDayShort, firstName, greeting, longToday, monthLabel, nextDueDate, rupees } from "../../lib/format";
 import { telLink, whatsappLink } from "../../lib/links";
 import type { LedgerRow, TenantHome as TenantHomeData } from "../../lib/types";
-import { AccountButton, Empty, ErrorState, Page, Row, Section, SkeletonPage, StatusPill } from "../../components/kit";
+import { AccountButton, Empty, ErrorState, Page, Row, Section, SkeletonPage, StatusPill, AiScanCard, Bell } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import { haptic } from "../../lib/ui/perf";
 import { InstallCard } from "../../components/InstallCard";
 import { UpdateReadyCard, WhatsNewCard } from "../../components/UpdateCards";
-import { AiScanCard } from "../../components/AiScanCard";
-import { Bell } from "../../components/Bell";
 import { OutboxButton } from "../../components/OutboxButton";
 import { PaySheet, readUpiReturn } from "./PaySheet";
 import { MultiPaySheet } from "../shared/MultiPaySheet";
 import "../../styles/tenant.css";
-import { useT } from "../../lib/i18n";
+import { tr, useT } from "../../lib/i18n";
 
 export default function TenantHome() {
   const t = useT();
@@ -43,7 +41,7 @@ export default function TenantHome() {
   }, [data]);
 
   const name = firstName(data?.tenant?.fullName ?? "");
-  const title = name ? `${greeting()}, ${name}` : greeting();
+  const title = name ? `${t(greeting())}, ${name}` : greeting();
 
   if (loading)
     return (
@@ -315,12 +313,12 @@ export default function TenantHome() {
           <Section title="Your tenancy" action={<Link to="/profile">{t("Details")}</Link>}>
             <div className="list icons">
               <Row icon="rupee" iconBg="var(--green)" title="Monthly rent" value={<span className="num">{rupees(tenancy.rent)}</span>} />
-              <Row icon="calendar" iconBg="var(--orange)" title="Due every month" value={`${ordinal(tenancy.dueDay)}`} />
+              <Row icon="calendar" iconBg="var(--orange)" title="Due every month" value={dueDayShort(tenancy.dueDay)} />
               <Row
                 icon="key"
                 iconBg="var(--indigo)"
                 title="Lease"
-                value={tenancy.endDate ? `Ends ${dateLabel(tenancy.endDate, true)}` : "Ongoing"}
+                value={tenancy.endDate ? t("Ends {date}", { date: dateLabel(tenancy.endDate, true) }) : t("Ongoing")}
                 sub={
                   tenancy.endDate && daysFromToday(tenancy.endDate) <= 60 && daysFromToday(tenancy.endDate) >= 0
                     ? t("{n} days left", { n: daysFromToday(tenancy.endDate) })
@@ -358,21 +356,23 @@ export default function TenantHome() {
   );
 }
 
+const lateText = (n: number) => (n === 1 ? tr("1 day late") : tr("{n} days late", { n }));
+
 function dueShort(c: LedgerRow) {
   const d = daysFromToday(c.dueDate);
-  if (c.overdue) return `${-d} ${-d === 1 ? "day" : "days"} late`;
-  if (d === 0) return "Today";
-  if (d === 1) return "Tomorrow";
-  return d > 0 ? `In ${d} days` : "";
+  if (c.overdue) return lateText(-d);
+  if (d === 0) return tr("Today");
+  if (d === 1) return tr("Tomorrow");
+  return d > 0 ? tr("In {n} days", { n: d }) : "";
 }
 
 function dueText(c: LedgerRow) {
   const d = daysFromToday(c.dueDate);
-  if (c.overdue) return `Was due ${dateLabel(c.dueDate)} · ${-d} ${-d === 1 ? "day" : "days"} late`;
-  if (d === 0) return "Due today";
-  if (d === 1) return "Due tomorrow";
-  if (d > 0) return `Due ${dateLabel(c.dueDate)} · in ${d} days`;
-  return `Due ${dateLabel(c.dueDate)}`;
+  if (c.overdue) return tr("Was due {date} · {late}", { date: dateLabel(c.dueDate), late: lateText(-d) });
+  if (d === 0) return tr("Due today");
+  if (d === 1) return tr("Due tomorrow");
+  if (d > 0) return tr("Due {date} · in {n} days", { date: dateLabel(c.dueDate), n: d });
+  return tr("Due {date}", { date: dateLabel(c.dueDate) });
 }
 
 function PaidAhead({ rows, owner }: { rows: LedgerRow[]; owner: string }) {

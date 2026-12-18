@@ -2,9 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { backupIsStale, type BackupStatus } from "../../lib/backupStatus";
+import { backupIsStale, type BackupStatus, type Dashboard, type WorkspaceResponse } from "../../lib/types";
 import { features, type FeatureKey } from "../../lib/features";
-import type { Dashboard, WorkspaceResponse } from "../../lib/types";
 import { relTime } from "../../lib/format";
 import { Empty, Page, Row, Section } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
@@ -12,7 +11,7 @@ import { haptic } from "../../lib/ui/perf";
 import "../../styles/owner.css";
 import { useT } from "../../lib/i18n";
 
-export const LOCKED: {
+const LOCKED: {
   key: FeatureKey;
   to: string;
   title: string;

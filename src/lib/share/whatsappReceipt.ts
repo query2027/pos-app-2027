@@ -86,7 +86,7 @@ export async function copyImage(file: File): Promise<boolean> {
   }
 }
 
-export async function whatsappReceipt(paymentId: number, phoneHint?: string): Promise<WhatsAppResult> {
+async function whatsappReceipt(paymentId: number, phoneHint?: string): Promise<WhatsAppResult> {
   if (canShareImage()) {
     const { file, text } = await prepare(paymentId, phoneHint);
     try {
@@ -108,15 +108,13 @@ export async function whatsappReceipt(paymentId: number, phoneHint?: string): Pr
   return { kind: "chat", image: copied ? "copied" : "downloaded" };
 }
 
-export function whatsappToast(r: WhatsAppResult): string | null {
+function whatsappToast(r: WhatsAppResult): string | null {
   if (r.kind === "chat")
     return r.image === "copied" ? "Chat opened · receipt image copied, paste it with Ctrl+V" : "Chat opened · attach the downloaded receipt image";
   if (r.kind === "retry") return "Receipt image ready. Tap Send to open WhatsApp.";
   return null;
 }
 
-// Sends a payment receipt to WhatsApp and reports the outcome as a toast (with a retry when the browser
-// needs a second tap to share the image).
 export function useWhatsAppReceipt() {
   const toast = useToast();
   const [busy, setBusy] = useState<number | null>(null);

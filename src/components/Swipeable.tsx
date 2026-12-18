@@ -23,10 +23,6 @@ const HOLD_MS = 460;
 
 let closeOpenRow: (() => void) | null = null;
 
-// The long-press menu opens while the finger is still down. Lifting it can still produce a click (when the
-// press was shorter than the system's own long-press), and that click would land on the menu that just
-// appeared, closing it or running an item. Swallow that one click: any new touch, or 350 ms after the
-// lift, ends the guard so deliberate taps always work.
 function swallowLiftClick() {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const swallow = (e: Event) => {
@@ -49,7 +45,6 @@ function swallowLiftClick() {
   window.addEventListener("pointerdown", done, true);
   window.addEventListener("pointerup", lifted, true);
   window.addEventListener("pointercancel", lifted, true);
-  // Safety net if no lift is ever reported.
   timer = setTimeout(done, 4000);
 }
 
@@ -95,7 +90,6 @@ export function Swipeable({
   const endW = end.length * ACTION_W;
 
   const vt = useRef(velocityTracker());
-  // `from` and `velocity` (px/ms) let a release carry the finger's speed into the settle spring.
   const setX = (x: number, animate: boolean | "out", from?: number, velocity = 0) => {
     const el = content.current;
     if (!el) return;
@@ -120,8 +114,6 @@ export function Swipeable({
   };
   const closeRef = useRef(close);
   closeRef.current = close;
-  // A stable handle for the module-level "open row": `close` is recreated on every render, so comparing it
-  // directly made a touch on the row that is already open count as "another row" and snap it shut.
   const shut = useRef(() => closeRef.current()).current;
 
   useEffect(() => {
@@ -170,12 +162,10 @@ export function Swipeable({
     s.moved = false;
     s.held = false;
     s.full = false;
-    // A drag that starts in the left edge strip is swipe-back's, not the row's (long-press still works).
     s.edge = inEdgeZone(e.clientX);
     if (closeOpenRow && closeOpenRow !== shut) closeOpenRow();
     if (hold) {
       clearTimeout(s.timer || undefined);
-      // Anticipation: the row eases down while the long press "charges", then lifts when the menu opens.
       if (!side) wrap.current?.setAttribute("data-holding", "");
       s.timer = setTimeout(() => {
         wrap.current?.removeAttribute("data-holding");

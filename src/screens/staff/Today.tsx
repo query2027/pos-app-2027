@@ -1,15 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { useNavigate } from "react-router";
 import { useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { features } from "../../lib/features";
 import { dateLabel, firstName, longToday, relTime, todayISO } from "../../lib/format";
 import type { MetersResponse, Priority, RequestListItem } from "../../lib/types";
-import { AccountButton, ErrorState, Page, PRIORITY_COLOR, PriorityPill, Row, Section, Skeleton } from "../../components/kit";
+import { AccountButton, ErrorState, Page, PRIORITY_COLOR, PriorityPill, Row, Section, Skeleton, AiScanCard, Bell } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import { haptic } from "../../lib/ui/perf";
-import { AiScanCard } from "../../components/AiScanCard";
-import { Bell } from "../../components/Bell";
 import { OutboxButton } from "../../components/OutboxButton";
 import "../../styles/ops.css";
 import "../../styles/owner.css";
@@ -70,7 +68,7 @@ export default function Today() {
         <>
           <Section>
             <div className="stats" style={showMeters ? undefined : { gridTemplateColumns: "1fr" }}>
-              <button type="button" className="stat stat-btn" onClick={() => nav("/requests")}>
+              <button type="button" className="stat stat-btn" style={{ "--tone": "var(--orange)" } as CSSProperties} onClick={() => nav("/requests")}>
                 <div className="k">
                   <I.wrench style={{ color: "var(--orange)" }} /> {t("Open requests")}
                 </div>
@@ -82,7 +80,7 @@ export default function Today() {
                 </div>
               </button>
               {showMeters && (
-                <button type="button" className="stat stat-btn" onClick={() => nav("/meters")}>
+                <button type="button" className="stat stat-btn" style={{ "--tone": "var(--teal)" } as CSSProperties} onClick={() => nav("/meters")}>
                   <div className="k">
                     <I.gauge style={{ color: "var(--teal)" }} /> {t("Meters to read")}
                   </div>

@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { charges, db, paymentBatches, payments } from "../db/index.ts";
-import type { Actor } from "../core/access.ts";
+import type { Actor } from "../core/auth.ts";
 import { monthOf, randomToken, todayIST } from "../core/util.ts";
 import { allocate, upcomingMonths, type AllocationRequest, type OpenMonth, type PlanLine } from "./allocation.ts";
 import { flow } from "./automations.ts";

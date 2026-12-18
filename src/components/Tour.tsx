@@ -26,7 +26,9 @@ export function Tour({ role }: { role: TourRole }) {
   useEffect(() => {
     if (!userId || tourSeen(userId) || pathname !== "/") return;
     const t = window.setTimeout(() => {
-      if (!document.querySelector(".sheet-root, .qs-root")) startTour(role);
+      if (document.querySelector(".sheet-root, .qs-root")) return;
+      markTourSeen(userId);
+      startTour(role);
     }, 1400);
     return () => window.clearTimeout(t);
   }, [userId]);

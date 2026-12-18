@@ -144,54 +144,43 @@ function hiss(
   };
 }
 
+function glass(c: AudioContext, out: AudioNode, o: { f: number; at?: number; dur: number; gain: number }): Voice[] {
+  return [
+    tone(c, out, { f: o.f, at: o.at, dur: o.dur, gain: o.gain, attack: 0.002 }),
+    tone(c, out, { f: o.f * 2.76, at: o.at, dur: o.dur * 0.45, gain: o.gain * 0.18, attack: 0.001 }),
+    tone(c, out, { f: o.f * 5.4, at: o.at, dur: o.dur * 0.2, gain: o.gain * 0.06, attack: 0.001 }),
+  ];
+}
+
+function tick(c: AudioContext, out: AudioNode, o: { f: number; at?: number; gain: number }): Voice[] {
+  return [
+    tone(c, out, { f: o.f, glide: o.f * 0.7, at: o.at, dur: 0.018, gain: o.gain, type: "triangle", attack: 0.0008 }),
+    hiss(c, out, { at: o.at, dur: 0.01, gain: o.gain * 0.25, from: o.f * 2.4, to: o.f * 1.8, q: 1.4 }),
+  ];
+}
+
 const KIT: Record<SoundName, (c: AudioContext, o: AudioNode) => Voice[]> = {
-  tap: (c, o) => [
-    tone(c, o, {
-      f: 1750,
-      glide: 900,
-      dur: 0.035,
-      gain: 0.32,
-      type: "triangle",
-      attack: 0.001,
-    }),
-    hiss(c, o, { dur: 0.018, gain: 0.08, from: 5000, to: 3000, q: 0.8 }),
-  ],
+  tap: (c, o) => tick(c, o, { f: 1900, gain: 0.16 }),
   nav: (c, o) => [
-    tone(c, o, {
-      f: 2300,
-      glide: 1700,
-      dur: 0.028,
-      gain: 0.22,
-      type: "triangle",
-      attack: 0.001,
-    }),
+    hiss(c, o, { dur: 0.012, gain: 0.07, from: 4200, to: 3000, q: 1.6 }),
+    tone(c, o, { f: 1500, glide: 1100, dur: 0.014, gain: 0.09, type: "triangle", attack: 0.0008 }),
   ],
-  toggleOn: (c, o) => [
-    tone(c, o, { f: 720, dur: 0.06, gain: 0.26, type: "triangle" }),
-    tone(c, o, { f: 1080, at: 0.05, dur: 0.08, gain: 0.24, type: "triangle" }),
+  toggleOn: (c, o) => [...tick(c, o, { f: 1500, gain: 0.15 }), ...tick(c, o, { f: 2100, at: 0.045, gain: 0.13 })],
+  toggleOff: (c, o) => [...tick(c, o, { f: 1900, gain: 0.13 }), ...tick(c, o, { f: 1300, at: 0.045, gain: 0.12 })],
+  open: (c, o) => [
+    hiss(c, o, { dur: 0.18, gain: 0.045, from: 360, to: 1700, q: 0.7 }),
+    tone(c, o, { f: 300, glide: 460, dur: 0.12, gain: 0.025, attack: 0.02 }),
   ],
-  toggleOff: (c, o) => [
-    tone(c, o, { f: 1000, dur: 0.06, gain: 0.22, type: "triangle" }),
-    tone(c, o, { f: 640, at: 0.05, dur: 0.08, gain: 0.2, type: "triangle" }),
-  ],
-  open: (c, o) => [hiss(c, o, { dur: 0.2, gain: 0.12, from: 500, to: 2600, q: 0.9 }), tone(c, o, { f: 380, glide: 620, dur: 0.14, gain: 0.06 })],
-  close: (c, o) => [hiss(c, o, { dur: 0.16, gain: 0.1, from: 2400, to: 520, q: 0.9 })],
-  success: (c, o) => [
-    tone(c, o, { f: 1046.5, dur: 0.32, gain: 0.26 }),
-    tone(c, o, { f: 2093, dur: 0.18, gain: 0.05 }),
-    tone(c, o, { f: 1568, at: 0.09, dur: 0.5, gain: 0.28 }),
-    tone(c, o, { f: 3136, at: 0.09, dur: 0.25, gain: 0.05 }),
-  ],
+  close: (c, o) => [hiss(c, o, { dur: 0.14, gain: 0.04, from: 1500, to: 380, q: 0.7 })],
+  success: (c, o) => [...glass(c, o, { f: 1318.5, dur: 0.26, gain: 0.2 }), ...glass(c, o, { f: 1975.5, at: 0.085, dur: 0.42, gain: 0.2 })],
   money: (c, o) => [
-    hiss(c, o, { dur: 0.07, gain: 0.22, from: 2200, to: 1400, q: 2 }),
-    tone(c, o, { f: 1318.5, at: 0.06, dur: 0.22, gain: 0.2, type: "triangle" }),
-    tone(c, o, { f: 2637, at: 0.1, dur: 0.7, gain: 0.24 }),
-    tone(c, o, { f: 3520, at: 0.1, dur: 0.55, gain: 0.12 }),
-    tone(c, o, { f: 5274, at: 0.12, dur: 0.35, gain: 0.05 }),
-    tone(c, o, { f: 3951, at: 0.2, dur: 0.6, gain: 0.08 }),
+    hiss(c, o, { dur: 0.035, gain: 0.12, from: 6000, to: 4200, q: 1.8 }),
+    tone(c, o, { f: 1975.5, dur: 0.09, gain: 0.1, type: "triangle", attack: 0.001 }),
+    ...glass(c, o, { f: 2637, at: 0.05, dur: 0.38, gain: 0.24 }),
+    tone(c, o, { f: 3951, at: 0.05, dur: 0.26, gain: 0.08 }),
   ],
-  warn: (c, o) => [tone(c, o, { f: 392, dur: 0.14, gain: 0.26, type: "triangle" }), tone(c, o, { f: 294, at: 0.12, dur: 0.22, gain: 0.26, type: "triangle" })],
-  notify: (c, o) => [tone(c, o, { f: 1318.5, dur: 0.28, gain: 0.2 }), tone(c, o, { f: 1975.5, at: 0.07, dur: 0.36, gain: 0.16 })],
+  warn: (c, o) => [tone(c, o, { f: 440, dur: 0.11, gain: 0.18, type: "triangle" }), tone(c, o, { f: 330, at: 0.1, dur: 0.18, gain: 0.18, type: "triangle" })],
+  notify: (c, o) => [...glass(c, o, { f: 1568, dur: 0.24, gain: 0.16 }), ...glass(c, o, { f: 2349.3, at: 0.075, dur: 0.34, gain: 0.13 })],
 };
 
 let lastTap: { at: number; voices: Voice[] } | null = null;

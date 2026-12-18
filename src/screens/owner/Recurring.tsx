@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
-import { dateLabel, rupees, todayISO } from "../../lib/format";
+import { addDays, dateLabel, rupees, todayISO } from "../../lib/format";
 import type { Frequency, RecurringExpense, RecurringResponse } from "../../lib/types";
+import { Alert } from "../../components/Alert";
 import {
   Empty,
   ErrorState,
@@ -86,7 +87,7 @@ export default function Recurring() {
   const active = data.items.filter((r) => r.active);
   const paused = data.items.filter((r) => !r.active);
   const monthly = active.reduce((n, r) => n + r.amount / PER_MONTH[r.frequency], 0);
-  const soon = active.filter((r) => r.nextDate <= addDaysISO(todayISO(), 30)).reduce((n, r) => n + r.amount, 0);
+  const soon = active.filter((r) => r.nextDate <= addDays(todayISO(), 30)).reduce((n, r) => n + r.amount, 0);
 
   return (
     <Page title="Recurring expenses" back tabs={false} right={add}>
@@ -160,10 +161,6 @@ export default function Recurring() {
       </Sheet>
     </Page>
   );
-}
-
-function addDaysISO(d: string, n: number) {
-  return new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
 }
 
 function RuleRow({ r, onClick }: { r: RecurringExpense; onClick: () => void }) {
@@ -241,7 +238,6 @@ function RuleForm({ rule, properties, onClose }: { rule: RecurringExpense | null
 
   async function remove() {
     if (!rule) return;
-    if (!confirmDelete) return setConfirmDelete(true);
     setBusy("delete");
     try {
       await api(`${KEY}/${rule.id}`, { method: "DELETE" });
@@ -308,11 +304,21 @@ function RuleForm({ rule, properties, onClose }: { rule: RecurringExpense | null
           {busy === "save" ? <Spinner /> : rule ? t("Save changes") : t("Add recurring expense")}
         </button>
         {rule && (
-          <button className="btn gray md mt12" onClick={remove} disabled={!!busy} style={{ color: "var(--red-text)" }}>
-            {busy === "delete" ? <Spinner /> : confirmDelete ? t("Tap again to delete") : t("Delete")}
+          <button className="btn gray md mt12" onClick={() => setConfirmDelete(true)} disabled={!!busy} style={{ color: "var(--red-text)" }}>
+            {t("Delete")}
           </button>
         )}
       </Section>
+      <Alert
+        open={confirmDelete}
+        title="Delete this recurring expense?"
+        message="Nothing more is logged from it. Expenses already logged stay."
+        onClose={() => setConfirmDelete(false)}
+        actions={[
+          { label: "Cancel", tone: "cancel", run: () => setConfirmDelete(false) },
+          { label: "Delete", tone: "destructive", busy: busy === "delete", run: () => void remove() },
+        ]}
+      />
     </>
   );
 }

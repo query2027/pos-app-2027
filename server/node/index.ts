@@ -9,13 +9,9 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { handle, type PagesEnv } from "../handler.ts";
 import { closeDb, useSharedPool } from "../db/index.ts";
-import { env, APP_VERSION } from "../core/env.ts";
+import { env, APP_VERSION } from "../core/util.ts";
 import { createAssets } from "./static.ts";
 import { LOCAL_AUTH_PREFIX, startLocalBackend } from "./localBackend.ts";
-
-// The Node runtime: the same app as Cloudflare Pages (server/handler.ts), served over plain HTTP(S) with
-// Node's built-in server. Meant for Termux, a laptop or any VPS. Run it with `npm start`, or from the
-// bundled build (`node server.mjs`). Settings come from the environment, a .env file or a .dev.vars file.
 
 for (const file of [".env", ".dev.vars"]) {
   try {
@@ -61,7 +57,6 @@ function toRequest(req: IncomingMessage, res: ServerResponse, tls: boolean): Req
     else headers.set(name, value);
   }
   if (!trustProxy) {
-    // The app reads these for rate limits; a direct client must not be able to choose its own address.
     for (const h of ["cf-connecting-ip", "x-forwarded-for", "x-forwarded-proto", "x-real-ip"]) headers.delete(h);
     if (req.socket.remoteAddress) headers.set("x-real-ip", req.socket.remoteAddress.replace(/^::ffff:/, ""));
   }
@@ -95,9 +90,7 @@ async function send(res: ServerResponse, response: Response) {
       if (done) break;
       if (!res.write(value)) await new Promise<void>((ok) => res.once("drain", ok));
     }
-  } catch {
-    // The client went away mid-stream.
-  }
+  } catch {}
   res.end();
 }
 
@@ -116,7 +109,7 @@ const listener = (tls: boolean) => async (req: IncomingMessage, res: ServerRespo
 };
 
 async function runMigrations() {
-  const url = env("DATABASE_URL_UNPOOLED") ?? env("POSTGRES_URL_NON_POOLING") ?? env("DATABASE_URL");
+  const url = env("DATABASE_URL_UNPOOLED") ?? env("DATABASE_URL");
   if (!url) throw new Error("Set DATABASE_URL (or DATABASE_URL_UNPOOLED) to run migrations.");
   if (!migrationsDir) throw new Error("The drizzle/ migrations folder was not found. Set MIGRATIONS_DIR.");
   const sql = postgres(url, { max: 1, onnotice: () => {}, ssl: /sslmode=disable|@(localhost|127\.0\.0\.1)[:/]/.test(url) ? false : "require" });
@@ -128,7 +121,6 @@ async function runMigrations() {
   }
 }
 
-// Cloudflare runs the daily cycle from a Cron Worker (cron/). Here the server runs it itself at 00:30 UTC.
 function scheduleDaily() {
   const secret = env("CRON_SECRET");
   if (!secret || /^(0|false|off|no)$/i.test(env("DAILY_CRON") ?? "")) return undefined;

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { buildCsv, EXPORTS, saveText, type BackupDoc, type ExportKind } from "../../lib/share/export";
-import type { BackupStatus } from "../../lib/backupStatus";
+import type { BackupStatus } from "../../lib/types";
 import { dateLabel, relTime } from "../../lib/format";
 import { Page, Row, Section, Sheet, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
@@ -127,7 +127,7 @@ export default function Backup() {
             sub={
               s?.lastBackupAt
                 ? t("Last downloaded {when}", {
-                    when: t(relTime(s.lastBackupAt)),
+                    when: relTime(s.lastBackupAt),
                   })
                 : t("JSON file · keep it somewhere private")
             }

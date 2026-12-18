@@ -1,4 +1,6 @@
-type NavIntent = "back" | "swiped" | "tab-next" | "tab-prev";
+import { motionReduced } from "./perf";
+
+type NavIntent = "back" | "swiped" | "tab-next" | "tab-prev" | "switch-next" | "switch-prev";
 export type Enter = "push" | "fade" | NavIntent;
 
 const INTENT_MS = 1200;
@@ -57,7 +59,6 @@ export function initTouchPress() {
   document.addEventListener("touchstart", () => {}, { passive: true });
 }
 
-// Desktop only: hero cards follow the pointer with a soft highlight (read from --mx / --my in CSS).
 export function initPointerGlow() {
   if (typeof matchMedia !== "function" || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
   let frame = 0;
@@ -79,4 +80,260 @@ export function initPointerGlow() {
     },
     { passive: true },
   );
+}
+
+const TILT = [
+  "a.card",
+  "button.card",
+  ".tile",
+  ".action:not([aria-disabled='true'])",
+  ".quick button",
+  ".hub-tile",
+  ".stat.tap",
+  ".insight-card",
+  ".choice",
+  ".ai-scan-card",
+  ".info-card.tap",
+].join(", ");
+
+const LIGHT = [
+  ".btn",
+  ".circle-btn",
+  ".chip",
+  ".mini-btn",
+  ".pill-btn",
+  ".tab-orb",
+  ".fab",
+  ".swipe-act",
+  ".menu-picker",
+  ".toast-action",
+  ".row-menu-cancel",
+].join(", ");
+
+const lite = () => document.documentElement.dataset.perf === "lite";
+const disabled = (el: Element) => el.matches(":disabled, [aria-disabled='true']") || !!el.closest("[inert]");
+
+interface Press {
+  id: number;
+  el: HTMLElement;
+  x: number;
+  y: number;
+  kind: "tilt" | "light";
+  light?: HTMLElement;
+}
+
+let current: Press | null = null;
+const releaseTimers = new WeakMap<HTMLElement, ReturnType<typeof setTimeout>>();
+
+function setTiltVars(el: HTMLElement, x: number, y: number, r: DOMRect) {
+  const px = Math.min(1, Math.max(0, (x - r.left) / Math.max(1, r.width)));
+  const py = Math.min(1, Math.max(0, (y - r.top) / Math.max(1, r.height)));
+  el.style.setProperty("--px", px.toFixed(3));
+  el.style.setProperty("--py", py.toFixed(3));
+}
+
+function startTilt(el: HTMLElement, e: PointerEvent) {
+  const r = el.getBoundingClientRect();
+  const amp = Math.min(6.5, Math.max(1.6, 620 / Math.max(r.width, r.height)));
+  clearTimeout(releaseTimers.get(el));
+  el.removeAttribute("data-release");
+  el.style.setProperty("--tilt", `${amp.toFixed(2)}deg`);
+  setTiltVars(el, e.clientX, e.clientY, r);
+  el.setAttribute("data-press", "");
+}
+
+function endTilt(el: HTMLElement) {
+  el.removeAttribute("data-press");
+  el.setAttribute("data-release", "");
+  clearTimeout(releaseTimers.get(el));
+  releaseTimers.set(
+    el,
+    setTimeout(() => {
+      el.removeAttribute("data-release");
+      el.style.removeProperty("--px");
+      el.style.removeProperty("--py");
+      el.style.removeProperty("--tilt");
+    }, 650),
+  );
+}
+
+function startLight(el: HTMLElement, e: PointerEvent): HTMLElement {
+  const r = el.getBoundingClientRect();
+  const host = document.createElement("span");
+  host.className = "touch-light";
+  host.setAttribute("aria-hidden", "true");
+  const size = Math.hypot(r.width, r.height) * 1.15;
+  host.style.setProperty("--lx", `${(e.clientX - r.left).toFixed(1)}px`);
+  host.style.setProperty("--ly", `${(e.clientY - r.top).toFixed(1)}px`);
+  host.style.setProperty("--ls", `${Math.max(44, size).toFixed(0)}px`);
+  host.append(document.createElement("i"));
+  if (getComputedStyle(el).position === "static") el.classList.add("touch-light-host");
+  el.append(host);
+  return host;
+}
+
+function endLight(el: HTMLElement, host: HTMLElement) {
+  host.classList.add("off");
+  setTimeout(() => {
+    host.remove();
+    if (!el.querySelector(":scope > .touch-light")) el.classList.remove("touch-light-host");
+  }, 520);
+}
+
+function release() {
+  const p = current;
+  current = null;
+  if (!p) return;
+  if (p.kind === "tilt") endTilt(p.el);
+  else if (p.light) endLight(p.el, p.light);
+}
+
+export function initPressPhysics() {
+  if (typeof document === "undefined") return;
+
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (current) release();
+      if (!e.isPrimary || e.button !== 0 || motionReduced() || lite()) return;
+      const target = e.target as Element | null;
+      if (!target?.closest) return;
+      const el = target.closest<HTMLElement>(`${TILT}, ${LIGHT}`);
+      if (!el || disabled(el)) return;
+      const kind = el.matches(LIGHT) ? "light" : "tilt";
+      current = { id: e.pointerId, el, x: e.clientX, y: e.clientY, kind };
+      if (kind === "tilt") startTilt(el, e);
+      else current.light = startLight(el, e);
+    },
+    { capture: true, passive: true },
+  );
+
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      const p = current;
+      if (!p || e.pointerId !== p.id) return;
+      const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
+      if (e.pointerType !== "mouse" && moved > 10) return release();
+      if (p.kind === "tilt" && e.pointerType === "mouse") setTiltVars(p.el, e.clientX, e.clientY, p.el.getBoundingClientRect());
+    },
+    { capture: true, passive: true },
+  );
+
+  const up = (e: PointerEvent) => {
+    if (current && e.pointerId === current.id) release();
+  };
+  document.addEventListener("pointerup", up, { capture: true, passive: true });
+  document.addEventListener("pointercancel", up, { capture: true, passive: true });
+  window.addEventListener("blur", release);
+  document.addEventListener("scroll", () => current?.kind === "tilt" && release(), { capture: true, passive: true });
+
+  initHeroLean();
+}
+
+function initHeroLean() {
+  if (typeof matchMedia !== "function" || !matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+  let frame = 0;
+  let last: PointerEvent | null = null;
+  let leaning: HTMLElement | null = null;
+  const settle = (next: HTMLElement | null) => {
+    if (leaning && leaning !== next) {
+      leaning.removeAttribute("data-lean");
+      leaning.style.removeProperty("--nx");
+      leaning.style.removeProperty("--ny");
+    }
+    leaning = next;
+    next?.setAttribute("data-lean", "");
+  };
+  const apply = () => {
+    frame = 0;
+    const e = last;
+    const hero = (e?.target as Element | null)?.closest?.(".hero") as HTMLElement | null;
+    const el = hero && !motionReduced() && !lite() ? hero : null;
+    settle(el);
+    if (!e || !el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty("--nx", ((e.clientX - r.left) / Math.max(1, r.width) - 0.5).toFixed(3));
+    el.style.setProperty("--ny", ((e.clientY - r.top) / Math.max(1, r.height) - 0.5).toFixed(3));
+  };
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.pointerType !== "mouse") return;
+      last = e;
+      if (!frame) frame = requestAnimationFrame(apply);
+    },
+    { passive: true },
+  );
+  document.addEventListener(
+    "pointerout",
+    (e) => {
+      if (e.relatedTarget) return;
+      last = null;
+      settle(null);
+    },
+    { passive: true },
+  );
+}
+
+const SWITCH_MS = 520;
+const WIDE_SHELL = "(min-width: 768px) and (min-height: 500px)";
+
+export function canCardSwitch(): boolean {
+  return (
+    typeof document !== "undefined" &&
+    typeof matchMedia === "function" &&
+    typeof Element.prototype.animate === "function" &&
+    !motionReduced() &&
+    document.documentElement.dataset.perf !== "lite" &&
+    !!document.querySelector("main.page")
+  );
+}
+
+export function cardSwitch(dir: "next" | "prev") {
+  const page = document.querySelector<HTMLElement>("main.page");
+  if (!page) return;
+  const root = document.documentElement;
+  const wide = matchMedia(WIDE_SHELL).matches;
+  const r = page.getBoundingClientRect();
+  const left = Math.max(0, r.left);
+  const width = Math.min(r.right, innerWidth) - left;
+
+  const scrim = document.createElement("div");
+  scrim.className = "switch-scrim";
+  const card = document.createElement("div");
+  card.className = "switch-card";
+  card.style.left = `${left}px`;
+  card.style.width = `${width}px`;
+  const clone = page.cloneNode(true) as HTMLElement;
+  clone.removeAttribute("id");
+  clone.removeAttribute("data-enter");
+  clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  clone.style.left = `${r.left - left}px`;
+  clone.style.top = `${r.top}px`;
+  clone.style.width = `${r.width}px`;
+  card.append(clone);
+  for (const el of [scrim, card]) {
+    el.setAttribute("aria-hidden", "true");
+    el.inert = true;
+  }
+  document.body.append(scrim, card);
+
+  const token = `${wide ? "v" : "h"}-${dir}`;
+  root.dataset.switch = token;
+  setNavIntent(dir === "next" ? "switch-next" : "switch-prev");
+
+  const sign = dir === "next" ? -1 : 1;
+  const out = wide
+    ? { transform: `translate3d(0, ${sign * 5}%, 0) scale(0.94)`, opacity: 0, borderRadius: "28px" }
+    : { transform: `translate3d(${sign * 100}%, 0, 0) scale(0.86)`, borderRadius: "34px", filter: "brightness(0.82)" };
+  const easing = "cubic-bezier(0.32, 0.72, 0, 1)";
+  const move = card.animate([{ transform: "none", borderRadius: "0px" }, out], { duration: SWITCH_MS, easing, fill: "forwards" });
+  scrim.animate([{ opacity: 0 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], { duration: SWITCH_MS, easing: "ease-out", fill: "forwards" });
+  const clean = () => {
+    card.remove();
+    scrim.remove();
+    if (root.dataset.switch === token) delete root.dataset.switch;
+  };
+  move.finished.then(clean, clean);
 }

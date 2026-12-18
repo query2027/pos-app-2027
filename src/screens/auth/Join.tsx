@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api, clearCache, useApi } from "../../lib/api";
-import { useAuth } from "../../lib/auth";
+import { useAuth, clearPendingInvite, readPendingInvite, savePendingInvite } from "../../lib/auth";
 import { firstName } from "../../lib/format";
-import { clearPendingInvite, readPendingInvite, savePendingInvite } from "../../lib/pendingInvite";
 import type { InviteInfo } from "../../lib/types";
 import { Empty, FormError, Spinner } from "../../components/kit";
 import { I } from "../../components/icons";
@@ -170,11 +169,17 @@ export default function Join() {
   }
 
   return (
-    <main className="welcome page fade" style={{ paddingTop: "calc(var(--safe-t) + 40px)" }}>
+    <main className="welcome join page fade" style={{ paddingTop: "calc(var(--safe-t) + 40px)" }}>
       <div className="welcome-hero" style={{ paddingBottom: 22 }}>
         <img className="app-icon" src="/icons/icon.svg" alt="" width={76} height={76} style={{ width: 76, height: 76 }} />
         <h1 className="t-title1" style={{ margin: 0 }}>
-          {inv?.name ? t("Hi {value}", { value: firstName(inv.name) }) : t("You're invited")}
+          {inv?.name
+            ? t("Hi {value}", { value: firstName(inv.name) })
+            : inv
+              ? t("You're invited")
+              : info.loading
+                ? t("Opening your invite…")
+                : t("Invite link")}
         </h1>
         {inv && (
           <p className="t-callout c2">
@@ -185,13 +190,15 @@ export default function Join() {
           </p>
         )}
       </div>
-      {inv && !unlocked && inv.state === "valid" && (
-        <div className="hstack mb16" style={{ justifyContent: "center", color: "var(--label-2)" }}>
-          <I.lock width={16} height={16} />
-          <span className="t-foot">{t("Enter your invite PIN")}</span>
-        </div>
-      )}
-      {body}
+      <div className="join-panel">
+        {inv && !unlocked && inv.state === "valid" && (
+          <div className="hstack mb16" style={{ justifyContent: "center", color: "var(--label-2)" }}>
+            <I.lock width={16} height={16} />
+            <span className="t-foot">{t("Enter your invite PIN")}</span>
+          </div>
+        )}
+        {body}
+      </div>
     </main>
   );
 }

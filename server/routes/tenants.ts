@@ -1,15 +1,25 @@
 import type { Hono } from "hono";
-import { and, eq, inArray, desc, isNull, max, sql } from "drizzle-orm";
+import { and, eq, inArray, desc, isNull, sql } from "drizzle-orm";
 import { db, properties, units, tenants, tenancies, invites, charges, payments, maintenanceRequests } from "../db/index.ts";
-import { actorOf, roles, type Env } from "../core/auth.ts";
-import { canReadLedger, canReadTenant, type Actor } from "../core/access.ts";
+import { actorOf, roles, type Env, canReadLedger, canReadTenant, type Actor } from "../core/auth.ts";
 import { ensureCharges, loadLedger, loadWorkspace, logActivity } from "../domain/data.ts";
 import { body } from "../core/http.ts";
 import { followUpsFor } from "../domain/collections.ts";
 import { leaseState, recordRevision, repriceMoveOutMonth } from "../domain/leases.ts";
-import { isClientKeyConflict, isUniqueConflict, KEY_TAKEN, offlineKey } from "../core/idempotency.ts";
+import {
+  isClientKeyConflict,
+  isUniqueConflict,
+  KEY_TAKEN,
+  offlineKey,
+  cleanDate,
+  cleanInt,
+  cleanStr,
+  monthOf,
+  todayIST,
+  idParam,
+  cleanLine,
+} from "../core/util.ts";
 import { END_TOO_LATE, normalizeOptionalEmail, normalizePhone, phoneE164, plusYears, tenancyDatesProblem } from "../../shared/validate.ts";
-import { cleanDate, cleanInt, cleanStr, monthOf, todayIST, idParam, cleanLine } from "../core/util.ts";
 import { ownedUnit } from "./workspace.ts";
 
 const SAME_TENANT = "Someone renting from you now has the same phone number or email. Check it isn't the same person, then save again to add them.";

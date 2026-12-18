@@ -1,8 +1,7 @@
 import type { Hono } from "hono";
 import { actorOf, roles, type Env } from "../core/auth.ts";
-import { body } from "../core/http.ts";
+import { body, rateLimit } from "../core/http.ts";
 import { cleanInt, cleanStr } from "../core/util.ts";
-import { rateLimit } from "../core/rateLimit.ts";
 import { workspaceInsights } from "../domain/insights.ts";
 import { assistantStatus, cleanLang, cleanTone, reminderDraft, reportAnswer } from "../domain/assistant.ts";
 

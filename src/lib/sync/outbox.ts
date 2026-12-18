@@ -67,7 +67,7 @@ function pathFor(input: { kind: OutboxKind; path?: string }): string {
 }
 
 const DB_NAME = "pos-outbox";
-const DB_VERSION = 2;
+const DB_VERSION = 1;
 const STORE = "entries";
 const META = "meta";
 const SYNC_TAG = "pos-outbox";

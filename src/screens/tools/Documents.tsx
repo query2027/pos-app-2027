@@ -106,7 +106,7 @@ export default function Documents() {
                       key={r.id}
                       avatar={r.tenantName}
                       title={r.tenantName}
-                      sub={`${r.number} · ${receiptSpan(r)} · ${METHOD[r.method]?.label ?? r.method}`}
+                      sub={`${r.number} · ${receiptSpan(r)} · ${t(METHOD[r.method]?.label ?? r.method)}`}
                       end={
                         <span className="stack">
                           <span className="num w6">{rupees(r.amount)}</span>
@@ -287,7 +287,7 @@ function ReceiptActions({ r }: { r: ReceiptItem }) {
         </div>
         <div className="amount-lg mt12">{rupees(r.amount)}</div>
         <div className="t-sub c2" style={{ marginTop: 4 }}>
-          {r.number} · {METHOD[r.method]?.label ?? r.method} · {dateLabel(r.paidOn, true)}
+          {r.number} · {t(METHOD[r.method]?.label ?? r.method)} · {dateLabel(r.paidOn, true)}
         </div>
       </div>
       <Section footer="Sends the receipt as a picture with a verification link, straight to the tenant's WhatsApp.">

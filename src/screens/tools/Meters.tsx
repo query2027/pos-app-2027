@@ -24,6 +24,7 @@ import {
   useToast,
 } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { scanUpload } from "../../lib/photo";
 import { useT } from "../../lib/i18n";
 import { sendOrQueue } from "../../lib/sync/outbox";
@@ -795,29 +796,29 @@ function ReadingSheet({ r, isOwner, onClose }: { r: MeterReading | null; isOwner
                     )}
                   </button>
                 )}
-                <button
-                  className="btn gray danger"
-                  disabled={!!busy}
-                  onClick={() => {
-                    if (!confirm) return setConfirm(true);
-                    run("del", () => api(`/api/meters/${x.id}`, { method: "DELETE" }), "Reading deleted");
-                  }}
-                >
-                  {busy === "del" ? (
-                    <Spinner />
-                  ) : confirm ? (
-                    t("Tap again to delete")
-                  ) : (
-                    <>
-                      <I.trash /> {t("Delete reading")}
-                    </>
-                  )}
+                <button className="btn gray danger" disabled={!!busy} onClick={() => setConfirm(true)}>
+                  <I.trash /> {t("Delete reading")}
                 </button>
               </div>
             </Section>
           )}
         </>
       )}
+      <Alert
+        open={confirm && !!x}
+        title="Delete this reading?"
+        message={x?.applied ? "Its bill comes off the rent it was added to." : "The reading and its photo are removed."}
+        onClose={() => setConfirm(false)}
+        actions={[
+          { label: "Cancel", tone: "cancel", run: () => setConfirm(false) },
+          {
+            label: "Delete",
+            tone: "destructive",
+            busy: busy === "del",
+            run: () => x && void run("del", () => api(`/api/meters/${x.id}`, { method: "DELETE" }), "Reading deleted"),
+          },
+        ]}
+      />
       <Lightbox src={zoom} onClose={() => setZoom(null)} />
     </Sheet>
   );

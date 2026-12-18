@@ -3,10 +3,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "n
 import { join } from "node:path";
 import { createLocalAuth } from "./localAuth.ts";
 
-// Local demo mode: a private Postgres (PGlite, kept in data/db) plus a stand-in for Supabase Auth. Nothing
-// talks to a real Supabase project or database, so it is safe to try things. The data stays on this device.
-
-export const LOCAL_AUTH_ORIGIN = "http://local-auth.invalid";
+const LOCAL_AUTH_ORIGIN = "http://local-auth.invalid";
 export const LOCAL_AUTH_PREFIX = "/_supabase";
 
 interface Secrets {
@@ -44,16 +41,7 @@ export async function startLocalBackend(dataDir: string) {
   const port = address?.port ?? Number(/:(\d+)$/.exec(socket.getServerConn())?.[1]);
   if (!port) throw new Error("The local database did not start.");
 
-  // Whatever .env says, local mode never uses a real database or Supabase project.
-  for (const name of [
-    "DATABASE_URL_UNPOOLED",
-    "POSTGRES_URL",
-    "POSTGRES_URL_NON_POOLING",
-    "SUPABASE_DB_URL",
-    "SUPABASE_PUBLISHABLE_KEY",
-    "SUPABASE_SECRET_KEY",
-  ])
-    delete process.env[name];
+  for (const name of ["DATABASE_URL_UNPOOLED", "SUPABASE_DB_URL", "SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"]) delete process.env[name];
   Object.assign(process.env, {
     DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${port}/postgres?sslmode=disable`,
     DATABASE_POOL_MAX: "1",
@@ -67,7 +55,6 @@ export async function startLocalBackend(dataDir: string) {
 
   const auth = createLocalAuth({ dir: dataDir, jwtSecret: secrets.jwt, serviceKey: secrets.service, anonKey: secrets.anon });
 
-  // The server's own calls to "Supabase" never leave the process: they go straight to the stand-in.
   const realFetch = globalThis.fetch;
   globalThis.fetch = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const request = new Request(input as Request, init);

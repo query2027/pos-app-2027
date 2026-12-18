@@ -1,6 +1,3 @@
-// Assembles a self-contained folder that runs the whole app with just Node (no npm install):
-//   release/pos-v<version>-termux/{server.mjs, dist/, drizzle/, start.sh, .env.example, README.md}
-// Run `npm run build` first (the `package:termux` script does both).
 import { build } from "esbuild";
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +24,6 @@ await build({
 });
 
 cpSync(join(root, "dist"), join(out, "dist"), { recursive: true });
-// The local demo database (PGlite) loads these next to the bundle.
 for (const f of ["pglite.wasm", "pglite.data", "initdb.wasm"]) copyFileSync(join(root, "node_modules/@electric-sql/pglite/dist", f), join(out, f));
 cpSync(join(root, "drizzle"), join(out, "drizzle"), { recursive: true, filter: (src) => !src.endsWith("snapshot.json") && !src.endsWith("drizzle.config.ts") });
 writeFileSync(
@@ -41,5 +37,4 @@ writeFileSync(
 copyFileSync(join(root, ".env.example"), join(out, ".env.example"));
 copyFileSync(join(root, "scripts/termux-start.sh"), join(out, "start.sh"));
 chmodSync(join(out, "start.sh"), 0o755);
-copyFileSync(join(root, "scripts/TERMUX.md"), join(out, "README.md"));
 console.log(`Built ${out}`);

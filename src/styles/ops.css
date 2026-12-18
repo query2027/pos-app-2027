@@ -36,14 +36,6 @@
   width: 14px;
   height: 14px;
 }
-.ops-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--label-2);
-  padding: 0 4px 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-}
 
 .thumb {
   position: relative;
@@ -194,6 +186,20 @@
   width: 38px;
   height: 38px;
   color: var(--accent);
+}
+@media (max-width: 430px) {
+  .row.unit-row .title,
+  .row.unit-row .sub {
+    white-space: normal;
+    display: -webkit-box !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+  }
+  .unit-actions {
+    gap: 4px;
+    padding-right: 10px;
+  }
 }
 .unit-actions .circle-btn svg {
   width: 19px;

@@ -184,7 +184,7 @@
   height: 17px;
 }
 .qs-enter {
-  color: var(--label-3);
+  color: var(--label-3-text);
   font-size: 15px;
 }
 .qs-empty {

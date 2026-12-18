@@ -1,10 +1,9 @@
 import type { Hono } from "hono";
 import { and, count, eq, gt, inArray, desc, isNull, lt, max, sql } from "drizzle-orm";
 import { db, profiles, properties, units, tenants, tenancies, invites, sessions, users } from "../db/index.ts";
-import { rateLimit } from "../core/rateLimit.ts";
+import { rateLimit, body } from "../core/http.ts";
 import { actorOf, roles, type Env } from "../core/auth.ts";
 import { logActivity, ownerProfile } from "../domain/data.ts";
-import { body } from "../core/http.ts";
 import { cleanInt, cleanStr, hashPin, oneOf, randomPin, randomToken, verifyPin, idParam } from "../core/util.ts";
 
 export const PIN_LIMIT = 5;
@@ -46,7 +45,6 @@ async function invitePlaces(unitIds: (number | null)[]) {
   return out;
 }
 
-// Signed-out routes used by the join screen before the invitee has an account.
 export function registerPublicInviteRoutes(api: Hono<Env>) {
   api.get("/invites/:token/info", async (c) => {
     const [inv] = await db

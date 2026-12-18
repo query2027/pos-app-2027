@@ -2,15 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { createPortal } from "react-dom";
 import { NavLink, useLocation, useNavigate, useNavigationType } from "react-router";
 import { I, Icon, type IconName } from "./icons";
-import { avatarGradient, initials } from "../lib/format";
-import { buildQr, snapQrSize } from "../lib/qr";
+import { avatarGradient, dateLabel, initials } from "../lib/format";
 import { haptic, motionReduced } from "../lib/ui/perf";
 import { play } from "../lib/ui/sound";
-import { arrival, rubberBand, setBackIntent, setNavIntent, velocityTracker, type Enter } from "../lib/ui/motion";
+import { arrival, canCardSwitch, cardSwitch, rubberBand, setBackIntent, setNavIntent, velocityTracker, type Enter } from "../lib/ui/motion";
 import { springTo, springTransition } from "../lib/ui/spring";
 import { tr, trNode, useLocale, useT } from "../lib/i18n";
 import { useAuth } from "../lib/auth";
 import { openQuickSearch } from "./QuickSearch";
+import { useApi } from "../lib/api";
 
 export function Page({
   title,
@@ -46,11 +46,16 @@ export function Page({
   const showSearch = !!search && status === "ready";
   const pop = useNavigationType() === "POP";
   const [enter] = useState<Enter>(() => arrival(push, pop));
+  const main = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (enter === "switch-next" || enter === "switch-prev") main.current?.style.setProperty("--sy", `${Math.round(window.scrollY)}px`);
+  }, [enter]);
   useEffect(() => {
     document.title = `${heading} · pOS`;
   }, [heading]);
   return (
     <main
+      ref={main}
       id="main-content"
       tabIndex={-1}
       className={`page ${push ? "push" : "fade"} ${tabs ? "" : "no-tabs"} ${hideLarge ? "hide-large" : ""} ${wide ? "wide" : "auto-cols"}${grouped ? " ios-grouped" : ""}`}
@@ -107,6 +112,7 @@ export function NavButton({ icon, label, onClick, accent, tour }: { icon: IconNa
       type="button"
       data-tour={tour}
       aria-label={t(label)}
+      aria-keyshortcuts={accent ? "N" : undefined}
       title={t(label)}
       onClick={() => {
         haptic();
@@ -187,9 +193,14 @@ export function TabBar({ tabs, onIntent }: { tabs: Tab[]; onIntent?: (to: string
               end={t.end}
               className="tab"
               data-tour={`tab:${t.to}`}
-              onClick={() => {
+              aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+              onClick={(e) => {
                 haptic("nav");
-                if (active >= 0 && i !== active) setNavIntent(i > active ? "tab-next" : "tab-prev");
+                if (active >= 0 && i !== active) {
+                  const plain = e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+                  if (plain && canCardSwitch()) cardSwitch(i > active ? "next" : "prev");
+                  else setNavIntent(i > active ? "tab-next" : "tab-prev");
+                }
                 if (pathname === t.to && window.scrollY > 0)
                   window.scrollTo({
                     top: 0,
@@ -224,7 +235,7 @@ export function TabBar({ tabs, onIntent }: { tabs: Tab[]; onIntent?: (to: string
               {SEARCH_KEY}
             </kbd>
           </button>
-          <NavLink to="/settings" className="tab-me">
+          <NavLink to="/settings" className="tab-me" data-tour="settings">
             <Avatar name={who} />
             <span className="tab-me-text">
               <b>{who}</b>
@@ -526,7 +537,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (!d) return;
     const raw = e.clientY - d.y;
     d.dy = raw <= 0 ? raw : rubberBand(raw, 18);
-    // Track what is on screen (after the rubber band) so the release spring starts at the visible speed.
     ttrack.current.track(d.dy);
     e.currentTarget.style.translate = `0 ${d.dy.toFixed(1)}px`;
   };
@@ -539,7 +549,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const tapped = Math.abs(d.dy) < 4;
     const still = motionReduced();
     if (d.dy < -18 || v < -0.35 || (tapped && !hasAction)) {
-      // Thrown up: keep the flick's speed on the way out (the exit animation fades it meanwhile).
       const to = Math.min(d.dy, 0) - 30;
       el.style.transition = still ? "none" : springTransition("translate", springTo(d.dy, to, Math.min(0, v), "snappy"));
       el.style.translate = `0 ${to}px`;
@@ -590,7 +599,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const WIDE_QUERY = "(min-width: 768px) and (min-height: 500px)";
+const WIDE_QUERY = "(min-width: 1024px) and (min-height: 500px)";
 
 function useWideScreen(): boolean {
   const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia(WIDE_QUERY).matches);
@@ -737,8 +746,6 @@ export function Sheet({
       const dismiss = d.dy > 8 && v > -0.1 && (projected > h * 0.5 || v > 0.9 || d.dy > 160);
       const still = motionReduced();
       if (dismiss) {
-        // Velocity spring towards just below the screen. Snappy covers ~90% of the travel in about half its
-        // duration, so the sheet is off screen early; the tail plays out during the 270 ms close.
         const s = springTo(d.dy, h * 1.05, Math.max(0, v), "snappy");
         const ms = still ? 0 : Math.min(320, s.duration);
         root?.setAttribute("data-drag", "release");
@@ -749,7 +756,6 @@ export function Sheet({
         closingRef.current = true;
         setTimeout(() => closeRef.current(), Math.max(0, ms - 30));
       } else {
-        // Springs back up carrying the finger's speed: a quick flick up snaps, a slow let-go settles softly.
         const s = springTo(d.dy, 0, v, "bouncy");
         const ms = still ? 0 : s.duration;
         root?.setAttribute("data-drag", "release");
@@ -952,6 +958,25 @@ export function Field({
         {prefix && <span className="prefix">{prefix}</span>}
         {type === "textarea" ? (
           <textarea id={id} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} maxLength={maxLength} />
+        ) : type === "date" ? (
+          <span className={`date-pill${value ? "" : " empty"}`}>
+            <span className="date-pill-text" aria-hidden="true">
+              {value ? dateLabel(value, true) : t("Choose a date")}
+            </span>
+            <input
+              id={id}
+              type="date"
+              value={value}
+              autoFocus={autoFocus}
+              onChange={(e) => onChange(e.target.value)}
+              onClick={(e) => {
+                if (!matchMedia("(pointer: fine)").matches) return;
+                try {
+                  e.currentTarget.showPicker?.();
+                } catch {}
+              }}
+            />
+          </span>
         ) : (
           <input
             id={id}
@@ -1380,5 +1405,137 @@ export function Lightbox({ src, onClose }: { src: string | null; onClose: () => 
       <span className="lightbox-hint">{t("Pinch or double-tap to zoom · swipe down to close")}</span>
     </div>,
     document.body,
+  );
+}
+
+const QR_QUIET = 4;
+
+interface QrMatrix {
+  count: number;
+  svg: string;
+}
+
+async function buildQr(text: string, level: "L" | "M" | "Q" | "H" = "M"): Promise<QrMatrix> {
+  const { default: qrcode } = await import("qrcode-generator");
+  const q = qrcode(0, level);
+  q.addData(text, "Byte");
+  q.make();
+  const n = q.getModuleCount();
+  let d = "";
+  for (let r = 0; r < n; r++) {
+    let c = 0;
+    while (c < n) {
+      if (!q.isDark(r, c)) {
+        c++;
+        continue;
+      }
+      const start = c;
+      while (c < n && q.isDark(r, c)) c++;
+      const len = c - start;
+      d += `M${start} ${r}h${len}v1h-${len}z`;
+    }
+  }
+  const side = n + QR_QUIET * 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-${QR_QUIET} -${QR_QUIET} ${side} ${side}" shape-rendering="crispEdges" aria-hidden="true"><rect x="-${QR_QUIET}" y="-${QR_QUIET}" width="${side}" height="${side}" fill="#fff"/><path fill="#000" d="${d}"/></svg>`;
+  return { count: n, svg };
+}
+
+function snapQrSize(count: number, target: number, dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1): number {
+  const side = count + QR_QUIET * 2;
+  const perModule = Math.floor((target * dpr) / side);
+  if (perModule < 2) return target;
+  const snapped = (perModule * side) / dpr;
+  return snapped >= target * 0.8 ? snapped : target;
+}
+
+export function ProofChip({ url, compact = false }: { url: string | null | undefined; compact?: boolean }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  if (!url) return null;
+  return (
+    <>
+      <button
+        type="button"
+        className={`proof-chip${compact ? " icon-only" : ""}`}
+        aria-label={t("View payment screenshot")}
+        onClick={(e) => {
+          e.stopPropagation();
+          haptic("tap");
+          setOpen(true);
+        }}
+      >
+        <img src={url} alt="" loading="lazy" decoding="async" />
+        {!compact && t("Proof")}
+      </button>
+      <Lightbox src={open ? url : null} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+export const UNREAD_KEY = "/api/notifications/unread";
+
+export function Bell() {
+  const nav = useNavigate();
+  const t = useT();
+  const { data } = useApi<{ count: number }>(UNREAD_KEY);
+  const n = data?.count ?? 0;
+  return (
+    <button
+      className="circle-btn glass"
+      data-tour="inbox"
+      style={{ position: "relative" }}
+      aria-label={n ? t("Notifications, {n} unread", { n }) : t("Notifications")}
+      onClick={() => {
+        haptic();
+        nav("/notifications");
+      }}
+    >
+      <I.bell />
+      {n > 0 && <span className="bell-badge">{n > 9 ? "9+" : n}</span>}
+    </button>
+  );
+}
+
+export function AiScanCard({ role }: { role: "owner" | "tenant" | "staff" }) {
+  const t = useT();
+  const nav = useNavigate();
+  const copy =
+    role === "owner"
+      ? {
+          to: "/scan",
+          title: "Scan a payment screenshot",
+          sub: "AI reads the amount, date, sender and UTR, finds the tenant and sends the receipt on WhatsApp",
+        }
+      : role === "tenant"
+        ? {
+            to: "/scan",
+            title: "Paid already? Add the screenshot",
+            sub: "AI reads the amount and UTR from your UPI or bank screenshot and tells your owner",
+          }
+        : {
+            to: "/expenses?new=1",
+            title: "Scan the bill with AI",
+            sub: "Take or choose a photo of the bill. AI fills in the amount, date, category and note.",
+          };
+  return (
+    <button
+      type="button"
+      className="ai-scan-card"
+      onClick={() => {
+        haptic();
+        nav(copy.to);
+      }}
+    >
+      <span className="ai-scan-ic" aria-hidden="true">
+        <I.sparkle />
+      </span>
+      <span className="grow">
+        <b>{t(copy.title)}</b>
+        <small>{t(copy.sub)}</small>
+      </span>
+      <span className="ai-scan-go" aria-hidden="true">
+        <I.chevR />
+      </span>
+    </button>
   );
 }

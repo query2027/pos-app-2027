@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db, profiles } from "../db/index.ts";
 import { assistantAiEnabled, runText } from "../core/ai.ts";
-import { rateLimit } from "../core/rateLimit.ts";
+import { rateLimit } from "../core/http.ts";
 import { addMonths, monthOf, todayIST } from "../core/util.ts";
 import { ensureCharges, loadLedger, loadWorkspace } from "./data.ts";
 import { buildReport } from "./reports.ts";

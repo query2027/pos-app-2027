@@ -1,8 +1,7 @@
 import type { Hono } from "hono";
-import { and, count, eq, inArray, desc, or } from "drizzle-orm";
+import { and, eq, inArray, desc, or } from "drizzle-orm";
 import { db, properties, units, tenancies, charges, payments, maintenanceRequests, expenses } from "../db/index.ts";
-import { actorOf, roles, type Env } from "../core/auth.ts";
-import { canReadLedger, type Actor } from "../core/access.ts";
+import { actorOf, roles, type Env, canReadLedger, type Actor } from "../core/auth.ts";
 import {
   activeTenancyByUnit,
   ensureCharges,
@@ -16,6 +15,7 @@ import {
   ownerProfile,
   syncChargeStatus,
   type Workspace,
+  earlierUtrUse,
 } from "../domain/data.ts";
 import { body } from "../core/http.ts";
 import { attachProofFromBody } from "./proofs.ts";
@@ -25,7 +25,6 @@ import { afterPaymentConfirmed } from "../domain/automations.ts";
 import { announce, paymentNotice } from "../domain/notifications.ts";
 import { normalizeUtr, paymentDateProblem, UTR_USED } from "../../shared/validate.ts";
 import { addDays, cleanInt, cleanStr, monthOf, oneOf, todayIST, idParam, optionalDate } from "../core/util.ts";
-import { earlierUtrUse } from "../domain/utr.ts";
 
 function tenancyIdsForTenant(ws: Workspace, a: Actor) {
   return ws.tenancyRows.filter((t) => a.tenantIds.includes(t.tenantId)).map((t) => t.id);

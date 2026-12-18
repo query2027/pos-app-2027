@@ -226,8 +226,8 @@ function Preview({ path, owner }: { path: string; owner: boolean }) {
                   <span className="sub" style={{ display: "block" }}>
                     {tx("Rent {amount}{value}{value2}", {
                       amount: rupees(m.rent),
-                      value: m.utilities ? ` · bills ${rupees(m.utilities)}` : "",
-                      value2: m.fees ? ` · late fee ${rupees(m.fees)}` : "",
+                      value: m.utilities ? tx(" · bills {amount}", { amount: rupees(m.utilities) }) : "",
+                      value2: m.fees ? tx(" · late fee {amount}", { amount: rupees(m.fees) }) : "",
                     })}
                   </span>
                 </span>

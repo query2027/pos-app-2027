@@ -1,20 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { normalizeUtr, parseAmount } from "../../../shared/validate";
 import { useNavigate, useSearchParams } from "react-router";
-import { ApiError, invalidate } from "../../lib/api";
+import { ApiError, invalidate, api } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { amountOrZero, dateLabel, firstName, monthLabel, rupees, todayISO } from "../../lib/format";
 import { haptic } from "../../lib/ui/perf";
-import { useT } from "../../lib/i18n";
+import { useT, proofWarningText } from "../../lib/i18n";
 import { proofDetails, scanProof, takeSharedImage, type ProofMatch, type ProofRead, type ScannedProof } from "../../lib/proof";
-import { proofWarningText } from "../../lib/proofText";
-import { api } from "../../lib/api";
 import type { RecordPaymentResult } from "../../lib/types";
 import { useWhatsAppReceipt, warmReceipt } from "../../lib/share/whatsappReceipt";
 import { features } from "../../lib/features";
 import { Avatar, Field, FormError, Lightbox, Page, Section, Segmented, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
-import { ScanLive } from "../../components/ScanLive";
 import "../../styles/tenant.css";
 
 type Method = "upi" | "bank" | "cash";
@@ -474,5 +471,33 @@ export default function ScanPayment() {
       )}
       <Lightbox src={zoom} onClose={() => setZoom(null)} />
     </Page>
+  );
+}
+
+interface LiveField {
+  label: string;
+  value: string | null;
+  big?: boolean;
+  mono?: boolean;
+}
+
+function ScanLive({ fields }: { fields: LiveField[] }) {
+  const t = useT();
+  return (
+    <dl className="scan-live mt16">
+      {fields.map((f) => (
+        <div key={f.label} className={`scan-live-row${f.value ? " in" : ""}${f.big ? " big" : ""}`}>
+          <dt>{t(f.label)}</dt>
+          <dd className={f.mono ? "mono" : undefined}>
+            {f.value ?? (
+              <>
+                <i className="scan-live-bar" aria-hidden="true" />
+                <span className="vh">{t("Reading…")}</span>
+              </>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

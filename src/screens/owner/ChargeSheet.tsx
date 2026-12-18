@@ -8,13 +8,13 @@ import { batchNote, dateLabel, daysFromToday, monthLabel, rupees, todayISO } fro
 import { telLink, validUpiId, whatsappLink } from "../../lib/links";
 import type { UpiRequestData } from "../../lib/share/upiRequest";
 import type { ChargeFeesResponse, ChargeResponse, LedgerRow, Payment } from "../../lib/types";
-import { ErrorState, Field, FormError, Section, Segmented, Sheet, Skeleton, Spinner, StatusPill, useToast } from "../../components/kit";
+import { ErrorState, Field, FormError, Section, Segmented, Sheet, Skeleton, Spinner, StatusPill, useToast, ProofChip } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { METHOD } from "../tenant/History";
 import { shareReceipt, usePaymentDecisions } from "./Confirm";
 import { useWhatsAppReceipt } from "../../lib/share/whatsappReceipt";
 import { MultiPaySheet } from "../shared/MultiPaySheet";
-import { ProofChip } from "../../components/ProofChip";
 import { FollowUpSection } from "./FollowUps";
 import { markReminded as logReminded, smartReminder } from "../../lib/followups";
 import "../../styles/ops.css";
@@ -98,6 +98,7 @@ function ChargeBody({ c, startRecording, startAmount }: { c: LedgerRow; startRec
   const [busy, setBusy] = useState<string>("");
   const [err, setErr] = useState("");
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [multi, setMulti] = useState(false);
   const [drafting, setDrafting] = useState(false);
@@ -248,7 +249,7 @@ function ChargeBody({ c, startRecording, startAmount }: { c: LedgerRow; startRec
 
       {c.balance > 0 && !recording && (
         <Section>
-          <div className="stack-8">
+          <div className="stack-8 charge-actions">
             <button
               className="btn"
               onClick={() => {
@@ -378,16 +379,14 @@ function ChargeBody({ c, startRecording, startAmount }: { c: LedgerRow; startRec
               <PayLine
                 key={p.id}
                 p={p}
-                confirming={confirmDelete === p.id}
+                confirming={confirmDelete === p.id || removing === p.id}
                 busy={busy === `del${p.id}`}
                 onDelete={() => {
-                  if (confirmDelete !== p.id) {
-                    setVoidReason("");
-                    setErr("");
-                    return setConfirmDelete(p.id);
-                  }
-                  if (p.status === "confirmed") return setConfirmDelete(null);
-                  run(`del${p.id}`, () => api(`/api/payments/${p.id}`, { method: "DELETE" }), "Payment removed").then(() => setConfirmDelete(null));
+                  setErr("");
+                  if (p.status !== "confirmed") return setRemoving(p.id);
+                  if (confirmDelete === p.id) return setConfirmDelete(null);
+                  setVoidReason("");
+                  setConfirmDelete(p.id);
                 }}
               />
             ))}
@@ -427,10 +426,27 @@ function ChargeBody({ c, startRecording, startAmount }: { c: LedgerRow; startRec
               </button>
             </div>
           </div>
-        ) : confirmDelete ? (
-          <div className="confirm-text">{t("Tap the bin again to remove this payment. The balance updates right away.")}</div>
         ) : null}
       </Section>
+      <Alert
+        open={removing !== null}
+        title="Remove this payment?"
+        message="The balance updates right away."
+        onClose={() => setRemoving(null)}
+        actions={[
+          { label: "Cancel", tone: "cancel", run: () => setRemoving(null) },
+          {
+            label: "Remove",
+            tone: "destructive",
+            busy: removing !== null && busy === `del${removing}`,
+            run: () => {
+              const id = removing;
+              if (id === null) return;
+              void run(`del${id}`, () => api(`/api/payments/${id}`, { method: "DELETE" }), "Payment removed").then(() => setRemoving(null));
+            },
+          },
+        ]}
+      />
     </>
   );
 }

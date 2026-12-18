@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { ApiError, downloadPdf, useApi } from "../../lib/api";
 import { dateLabel, monthLabel, monthShort, rupees } from "../../lib/format";
@@ -488,6 +488,15 @@ function IncomeChart({ months }: { months: ReportMonth[] }) {
   const max = useMemo(() => niceMax(Math.max(...months.map((m) => Math.max(m.income, m.expenses)), 0)), [months]);
   const picked = months.find((m) => m.month === sel) ?? months[months.length - 1];
   const dense = months.length > 6;
+  const scrubbing = useRef(false);
+  // The whole plot is one touch target: tapping or dragging anywhere picks the month under the finger,
+  // so the narrow bars on small phones don't have to be hit exactly.
+  const pickAt = (el: HTMLElement, x: number) => {
+    const r = el.getBoundingClientRect();
+    if (!r.width || !months.length) return;
+    const i = Math.min(months.length - 1, Math.max(0, Math.floor(((x - r.left) / r.width) * months.length)));
+    if (months[i]) setSel(months[i].month);
+  };
   return (
     <Section title="Income and expenses">
       <div className="card">
@@ -507,7 +516,19 @@ function IncomeChart({ months }: { months: ReportMonth[] }) {
               </span>
             ))}
           </div>
-          <div className="bars" style={{ gap: dense ? 4 : 10 }}>
+          <div
+            className={`bars${dense ? " dense" : ""}`}
+            onPointerDown={(e) => {
+              scrubbing.current = true;
+              pickAt(e.currentTarget, e.clientX);
+            }}
+            onPointerMove={(e) => {
+              if (scrubbing.current) pickAt(e.currentTarget, e.clientX);
+            }}
+            onPointerUp={() => (scrubbing.current = false)}
+            onPointerCancel={() => (scrubbing.current = false)}
+            onPointerLeave={() => (scrubbing.current = false)}
+          >
             {months.map((m, i) => (
               <button
                 type="button"

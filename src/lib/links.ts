@@ -95,7 +95,6 @@ export function upcomingReminderText(
   return `Hi ${first}, a quick heads-up that rent for ${c.unitLabel} for ${monthLabel(c.month, true, "en")} (${rupees(c.balance)}) is due on ${dueLabel(c.dueDate)}. You can pay by UPI from the pOS app and tap "I have paid". Thank you! – ${owner}`;
 }
 
-// Receipt verification: a printed code ("1a-AbcD12_zz-xy") or a pasted /verify/<code> link.
 export const RECEIPT_CODE = /^[0-9a-z]{1,10}-[\w-]{12}$/;
 
 export function extractReceiptCode(input: string): string {

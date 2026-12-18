@@ -12,21 +12,20 @@ import {
   type ReactNode,
 } from "react";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router";
-import { AuthProvider, useAuth } from "./lib/auth";
+import { AuthProvider, useAuth, readPendingInvite } from "./lib/auth";
 import { clearCache, prefetch, useApi } from "./lib/api";
 import { tr, useT } from "./lib/i18n";
 import { onOutboxSent, useOutbox } from "./lib/sync/outbox";
-import { readPendingInvite } from "./lib/pendingInvite";
 import { features } from "./lib/features";
 import type { Dashboard } from "./lib/types";
 import { SkeletonPage, TabBar, ToastProvider, useToast, type Tab } from "./components/kit";
 import { I } from "./components/icons";
 import { QuickSearch } from "./components/QuickSearch";
+import { ShortcutHelp } from "./components/ShortcutHelp";
 import { Tour } from "./components/Tour";
 import { startLiveSync, stopLiveSync } from "./lib/sync/liveSync";
 import { useChromeAutoHide } from "./lib/ui/chrome";
-import { usePullToRefresh } from "./lib/ui/pull";
-import { useEdgeSwipeBack, useTabSwipe } from "./lib/ui/gestures";
+import { usePullToRefresh, useEdgeSwipeBack, useTabSwipe } from "./lib/ui/gestures";
 import { takeUpdatedFlag } from "./lib/sync/appUpdate";
 import { FreshNotice, OfflineAge, useOnline } from "./components/FreshNotice";
 import { InfoCard, type CardArt } from "./components/InfoCard";
@@ -76,10 +75,16 @@ const WhatsNew = lazy(() => import("./screens/public/WhatsNew"));
 const Units = L(() => import("./screens/staff/Units"));
 const ScanPayment = L(() => import("./screens/owner/ScanPayment"));
 
-const Receipts = L(() => (features.receipts ? import("./screens/tools/Documents") : import("./screens/tools/locked/Receipts")));
-const Meters = L(() => (features.meterReadings ? import("./screens/tools/Meters") : import("./screens/tools/locked/Meters")));
-const Automations = L(() => (features.automations ? import("./screens/tools/Automations") : import("./screens/tools/locked/Automations")));
-const Reports = L(() => (features.reports ? import("./screens/tools/Reports") : import("./screens/tools/locked/Reports")));
+const Receipts = L(() =>
+  features.receipts ? import("./screens/tools/Documents") : import("./screens/tools/Locked").then((m) => ({ default: m.LockedReceipts })),
+);
+const Meters = L(() =>
+  features.meterReadings ? import("./screens/tools/Meters") : import("./screens/tools/Locked").then((m) => ({ default: m.LockedMeters })),
+);
+const Automations = L(() =>
+  features.automations ? import("./screens/tools/Automations") : import("./screens/tools/Locked").then((m) => ({ default: m.LockedAutomations })),
+);
+const Reports = L(() => (features.reports ? import("./screens/tools/Reports") : import("./screens/tools/Locked").then((m) => ({ default: m.LockedReports }))));
 
 function Splash() {
   return (
@@ -422,6 +427,7 @@ function OwnerApp() {
       </Suspense>
       {(show || rail) && <TabBar tabs={tabs} onIntent={intent} />}
       <QuickSearch />
+      <ShortcutHelp tabs={tabs} />
       <Tour role="owner" />
     </>
   );
@@ -456,6 +462,7 @@ function TenantApp() {
       </Suspense>
       {(show || rail) && <TabBar tabs={TENANT_TABS} onIntent={intent} />}
       <QuickSearch />
+      <ShortcutHelp tabs={TENANT_TABS} />
       <Tour role="tenant" />
     </>
   );
@@ -489,6 +496,7 @@ function StaffApp() {
       </Suspense>
       {(show || rail) && <TabBar tabs={STAFF_TABS} onIntent={intent} />}
       <QuickSearch />
+      <ShortcutHelp tabs={STAFF_TABS} />
       <Tour role="staff" />
     </>
   );

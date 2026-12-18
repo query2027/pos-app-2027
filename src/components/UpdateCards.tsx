@@ -82,7 +82,7 @@ export function UpdateStatusCard({ layout = "hero", headingLevel }: { layout?: "
           };
   const meta = [
     t("Version {v}", { v: __APP_VERSION__ }),
-    checkedAt && status !== "unsupported" ? t("checked {when}", { when: t(relTime(new Date(checkedAt))) }) : "",
+    checkedAt && status !== "unsupported" ? t("checked {when}", { when: relTime(new Date(checkedAt)) }) : "",
   ]
     .filter(Boolean)
     .join(" · ");

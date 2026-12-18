@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { parseAmount } from "../../../shared/validate";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
-import { amountOrZero, dateLabel, firstName, ordinal, rupees } from "../../lib/format";
+import { amountOrZero, dateLabel, dueDayShort, firstName, rupees } from "../../lib/format";
 import { LEASE_STATE, TERM_REASON, leaseStatusText, termLine } from "../../lib/lease";
 import type { LeaseResponse } from "../../lib/types";
 import { Field, FormError, Row, Section, Segmented, Sheet, Skeleton, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { refreshRent } from "./ChargeSheet";
 import { useT } from "../../lib/i18n";
 
@@ -44,7 +45,6 @@ export function LeaseSection({ tenancyId, tenantId, tenantName }: { tenancyId: n
   const first = firstName(tenantName);
 
   async function cancelMoveOut() {
-    if (!cancelling) return setCancelling(true);
     setBusy(true);
     try {
       await api(`/api/tenancies/${tenancyId}/move-out/cancel`, {
@@ -52,7 +52,7 @@ export function LeaseSection({ tenancyId, tenantId, tenantName }: { tenancyId: n
       });
       refreshRent();
       invalidate(`/api/tenants/${tenantId}`, key, "/api/workspace");
-      toast(`${first} is staying on`);
+      toast(tx("{name} is staying on", { name: first }));
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't cancel the move-out.", "alert");
     } finally {
@@ -70,7 +70,7 @@ export function LeaseSection({ tenancyId, tenantId, tenantName }: { tenancyId: n
             <span className={`pill ${st.cls}`} style={{ marginRight: 6 }}>
               {tx(st.label)}
             </span>
-            {rupees(tn.rent)} {tx("a month · due")} {ordinal(tn.dueDay)}
+            {tx("{amount} a month · due {day}", { amount: rupees(tn.rent), day: dueDayShort(tn.dueDay) })}
           </b>
           <span>{leaseStatusText(tn)}</span>
         </div>
@@ -82,12 +82,22 @@ export function LeaseSection({ tenancyId, tenantId, tenantName }: { tenancyId: n
             <I.calendar /> {tx("Renew or revise rent")}
           </button>
           {tn.moveOutDate ? (
-            <button className="btn gray md" onClick={cancelMoveOut} disabled={busy}>
-              {busy ? <Spinner /> : cancelling ? tx("Tap again to confirm") : tx("Cancel move-out")}
+            <button className="btn gray md" onClick={() => setCancelling(true)} disabled={busy}>
+              {tx("Cancel move-out")}
             </button>
           ) : null}
         </div>
       )}
+      <Alert
+        open={cancelling}
+        title={tx("Cancel {name}'s move-out?", { name: first })}
+        message={tn.moveOutDate ? tx("The tenancy carries on past {date} and rent keeps being charged.", { date: dateLabel(tn.moveOutDate, true) }) : undefined}
+        onClose={() => setCancelling(false)}
+        actions={[
+          { label: "Keep move-out", tone: "cancel", run: () => setCancelling(false) },
+          { label: "Cancel move-out", busy, run: () => void cancelMoveOut() },
+        ]}
+      />
 
       {(tn.moveOutDate || tn.status !== "active" || settlement) && (
         <div className="list icons mt12">
@@ -98,7 +108,13 @@ export function LeaseSection({ tenancyId, tenantId, tenantName }: { tenancyId: n
             sub={
               settlement
                 ? settlement.status === "final"
-                  ? `${settlement.number} · ${settlement.refundAmount < 0 ? `${rupees(-settlement.refundAmount)} owed by tenant` : `refund ${rupees(settlement.refundAmount)}${settlement.refundStatus === "paid" ? " · paid" : " · pending"}`}`
+                  ? `${settlement.number} · ${
+                      settlement.refundAmount < 0
+                        ? tx("{amount} owed by tenant", { amount: rupees(-settlement.refundAmount) })
+                        : tx(settlement.refundStatus === "paid" ? "refund {amount} · paid" : "refund {amount} · pending", {
+                            amount: rupees(settlement.refundAmount),
+                          })
+                    }`
                   : tx("Draft · refund {amount}", {
                       amount: rupees(settlement.refundAmount),
                     })

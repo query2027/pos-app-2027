@@ -32,8 +32,8 @@ export default function PayLink() {
   const { status } = useAuth();
   const signedIn = status === "ready";
   useEffect(() => {
-    document.title = "Pay rent by UPI · pOS";
-  }, []);
+    document.title = t("Pay rent by UPI · pOS");
+  }, [t]);
   return (
     <div className="verify-page pay-page">
       <a className="skip-link" href="#pay-main">

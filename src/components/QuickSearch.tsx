@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 import { features } from "../lib/features";
 import { phoneLabel, rupees } from "../lib/format";
 import { balanceReminderText, telLink, whatsappLink } from "../lib/links";
-import { matchPeople, parseIntent } from "../lib/smart/intent";
+import { matchPeople, parseIntent } from "../lib/intent";
 import { haptic } from "../lib/ui/perf";
 import { tr, useT } from "../lib/i18n";
 import { startTour } from "../lib/ui/tour";

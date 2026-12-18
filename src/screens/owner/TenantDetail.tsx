@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
-import { dateLabel, daysFromToday, firstName, monthLabel, ordinal, parseRentAmount, phoneLabel, rupees, todayISO } from "../../lib/format";
+import { dateLabel, daysFromToday, dueDayLabel, firstName, monthLabel, parseRentAmount, phoneLabel, rupees, todayISO } from "../../lib/format";
 import { telLink, whatsappLink } from "../../lib/links";
 import { normalizeOptionalEmail, normalizePhone, parseWhole, UNUSUAL_RENT, unusualRent } from "../../../shared/validate";
 import { markReminded, smartReminder } from "../../lib/followups";
@@ -24,7 +24,9 @@ import {
   StatusPill,
   useToast,
 } from "../../components/kit";
-import { I } from "../../components/icons";
+import { I, Icon } from "../../components/icons";
+import { PullDownMenu, type MenuItem } from "../../components/PullDownMenu";
+import { PaymentPattern } from "../../components/PaymentPattern";
 import { ChargeSheet, chargeSub, refreshRent } from "./ChargeSheet";
 import { NewInviteSheet } from "./Invites";
 import { MultiPaySheet } from "../shared/MultiPaySheet";
@@ -87,6 +89,32 @@ export default function TenantDetail() {
     return !lastPay || lastPay <= r.dueDate;
   }).length;
 
+  const actions: (MenuItem & { long?: string })[] = [
+    { key: "call", label: "Call", icon: "phone", href: t.phone ? telLink(t.phone) : undefined, disabled: !t.phone },
+    {
+      key: "whatsapp",
+      label: t.phone && isOwner && overdue.length ? "Remind" : "WhatsApp",
+      icon: "chat",
+      disabled: !t.phone,
+      external: true,
+      href: t.phone
+        ? whatsappLink(t.phone, isOwner && oldestDue ? smartReminder({ ...oldestDue, tenantName: t.fullName }, ownerName) : `Hi ${firstName(t.fullName)}, `)
+        : undefined,
+      run: () => {
+        if (oldestDue) markReminded([oldestDue.id]);
+      },
+    },
+  ];
+  if (isOwner && oldestDue) actions.push({ key: "record", label: "Record", long: "Record payment", icon: "rupee", run: () => setCharge(oldestDue.id) });
+  if (isOwner && oldestDue && oldestDue.pending === 0)
+    actions.push({ key: "follow", label: "Follow up", long: "Log follow-up", icon: "bell", run: () => setLoggingFollow(true) });
+  if (isOwner && active) actions.push({ key: "months", label: "Months", long: "Pay for several months", icon: "calendar", run: () => setMulti(true) });
+  if (isOwner && !t.linked && active) actions.push({ key: "invite", label: "Invite", long: "Invite to pOS", icon: "userPlus", run: () => setInviting(true) });
+  if (isOwner) actions.push({ key: "edit", label: "Edit", long: "Edit details", icon: "pencil", run: () => setEditing(true) });
+  const MAX_ACTIONS = 4;
+  const shownActions = actions.length > MAX_ACTIONS ? actions.slice(0, MAX_ACTIONS - 1) : actions;
+  const moreActions = actions.length > MAX_ACTIONS ? actions.slice(MAX_ACTIONS - 1) : [];
+
   return (
     <Page title={t.fullName} back tabs={false} hideLarge grouped>
       <div className="center-text" style={{ padding: "4px 20px 18px" }}>
@@ -114,57 +142,32 @@ export default function TenantDetail() {
 
       <Section>
         <div className="actions">
-          {t.phone ? (
-            <a className="action" href={telLink(t.phone)}>
-              <I.phone /> {tx("Call")}
-            </a>
-          ) : (
-            <span className="action" aria-disabled="true">
-              <I.phone /> {tx("Call")}
-            </span>
+          {shownActions.map((a) =>
+            a.disabled ? (
+              <span key={a.key} className="action" aria-disabled="true">
+                <Icon name={a.icon} /> {tx(a.label)}
+              </span>
+            ) : a.href ? (
+              <a
+                key={a.key}
+                className="action"
+                href={a.href}
+                target={a.external ? "_blank" : undefined}
+                rel={a.external ? "noopener noreferrer" : undefined}
+                onClick={a.run}
+              >
+                <Icon name={a.icon} /> {tx(a.label)}
+              </a>
+            ) : (
+              <button key={a.key} className="action" onClick={a.run}>
+                <Icon name={a.icon} /> {tx(a.label)}
+              </button>
+            ),
           )}
-          {t.phone ? (
-            <a
-              className="action"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => oldestDue && markReminded([oldestDue.id])}
-              href={whatsappLink(
-                t.phone,
-                isOwner && oldestDue ? smartReminder({ ...oldestDue, tenantName: t.fullName }, ownerName) : `Hi ${firstName(t.fullName)}, `,
-              )}
-            >
-              <I.chat /> {isOwner && overdue.length ? tx("Remind") : tx("WhatsApp")}
-            </a>
-          ) : (
-            <span className="action" aria-disabled="true">
-              <I.chat /> {tx("WhatsApp")}
-            </span>
-          )}
-          {isOwner && oldestDue && (
-            <button className="action" onClick={() => setCharge(oldestDue.id)}>
-              <I.rupee /> {tx("Record")}
-            </button>
-          )}
-          {isOwner && oldestDue && oldestDue.pending === 0 && (
-            <button className="action" onClick={() => setLoggingFollow(true)}>
-              <I.bell /> {tx("Follow up")}
-            </button>
-          )}
-          {isOwner && active && (
-            <button className="action" onClick={() => setMulti(true)}>
-              <I.calendar /> {tx("Months")}
-            </button>
-          )}
-          {isOwner && !t.linked && active && (
-            <button className="action" onClick={() => setInviting(true)}>
-              <I.userPlus /> {tx("Invite")}
-            </button>
-          )}
-          {isOwner && (
-            <button className="action" onClick={() => setEditing(true)}>
-              <I.pencil /> {tx("Edit")}
-            </button>
+          {moreActions.length > 0 && (
+            <PullDownMenu className="action" label="More actions" items={moreActions.map((a) => ({ ...a, label: a.long ?? a.label }))}>
+              <I.more /> {tx("More")}
+            </PullDownMenu>
           )}
         </div>
       </Section>
@@ -234,6 +237,8 @@ export default function TenantDetail() {
           )}
         </Section>
       )}
+
+      {isOwner && ledger && active && <PaymentPattern ledger={ledger} tenancyId={active.id} ownerName={ownerName} />}
 
       {isOwner && data.pendingInvite && !t.linked && (
         <Section>
@@ -430,20 +435,20 @@ function TenancyCard({ tn, isOwner, onEdit }: { tn: Tn; isOwner: boolean; onEdit
       <div className="list icons">
         <Row icon="building" iconBg="var(--accent)" title={tn.unitLabel} sub={tn.propertyName} />
         {tn.rent !== undefined && <Row icon="rupee" iconBg="var(--green)" title="Monthly rent" value={<span className="num">{rupees(tn.rent)}</span>} />}
-        <Row icon="calendar" iconBg="var(--orange)" title="Due day" value={`${ordinal(tn.dueDay)} of each month`} />
+        <Row icon="calendar" iconBg="var(--orange)" title="Due day" value={dueDayLabel(tn.dueDay)} />
         {tn.deposit !== undefined && <Row icon="wallet" iconBg="var(--indigo)" title="Deposit" value={<span className="num">{rupees(tn.deposit)}</span>} />}
         <Row
           icon="key"
           iconBg="var(--teal)"
           title="Lease"
-          value={`${dateLabel(tn.startDate, true)} – ${tn.endDate ? dateLabel(tn.endDate, true) : "ongoing"}`}
-          sub={
+          sub={`${dateLabel(tn.startDate, true)} – ${tn.endDate ? dateLabel(tn.endDate, true) : tx("Ongoing")}`}
+          value={
             tn.moveOutDate
               ? tx("Moving out {date}", {
-                  date: dateLabel(tn.moveOutDate, true),
+                  date: dateLabel(tn.moveOutDate),
                 })
               : tn.state === "holdover"
-                ? tx("Holdover: past the end date, still billed")
+                ? tx("Holdover")
                 : left !== null && left >= 0 && left <= 60
                   ? tx("Ends in {left} days", { left })
                   : undefined

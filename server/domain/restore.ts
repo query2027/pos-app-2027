@@ -211,7 +211,6 @@ const MAX_TEXT = 20_000;
 const MAX_CHUNK_ROWS = 40;
 const MAX_CHUNK_CHARS = 40_000;
 
-export type { TableKey };
 type RestoreCounts = Record<TableKey, number>;
 
 function readBackup(doc: unknown): {

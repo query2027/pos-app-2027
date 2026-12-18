@@ -2,11 +2,9 @@ import { and, desc, eq, gt, like } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import { db, profiles, sessions, users } from "../db/index.ts";
 import { actorOf, currentSessionHash, endSession, requireClientHeader, roles, startSession, type Env } from "../core/auth.ts";
-import { env } from "../core/env.ts";
-import { appOrigin, body } from "../core/http.ts";
-import { rateLimit } from "../core/rateLimit.ts";
+import { env, cleanLine, cleanStr, randomToken } from "../core/util.ts";
+import { appOrigin, body, rateLimit } from "../core/http.ts";
 import { adminConfigured, authConfigured, recoveryToken, supabaseAnonKey, supabaseUrl, supabaseUser, type SupabaseUser } from "../core/supabase.ts";
-import { cleanLine, cleanStr, randomToken } from "../core/util.ts";
 import { MIN_PASSWORD } from "../../shared/validate.ts";
 
 const AUTH_SUPABASE = "supabase:";

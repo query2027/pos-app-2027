@@ -9,20 +9,34 @@ import { haptic } from "../../lib/ui/perf";
 import { useT } from "../../lib/i18n";
 import type { Dashboard, LedgerResponse, LedgerRow, RemindersResponse, TenantListItem } from "../../lib/types";
 import { features } from "../../lib/features";
-import { AccountButton, Avatar, CountUp, Page, PRIORITY_COLOR, Row, Section, Sheet, SkeletonPage, StatusPill, ErrorState, Empty } from "../../components/kit";
+import {
+  AccountButton,
+  Avatar,
+  CountUp,
+  Page,
+  PRIORITY_COLOR,
+  Row,
+  Section,
+  Sheet,
+  SkeletonPage,
+  StatusPill,
+  ErrorState,
+  Empty,
+  AiScanCard,
+  Bell,
+} from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import { InstallCard } from "../../components/InstallCard";
 import { UpdateReadyCard, WhatsNewCard } from "../../components/UpdateCards";
 import { ChargeSheet, chargeSub } from "./ChargeSheet";
 import { AwaitingCard, pendingOf } from "./Confirm";
-import { AiScanCard } from "../../components/AiScanCard";
 import { SmartInsights } from "../../components/SmartInsights";
-import { Bell } from "../../components/Bell";
+import { Stack } from "../../components/Stack";
 import { OutboxButton } from "../../components/OutboxButton";
 import { markReminded, smartReminder } from "../../lib/followups";
 import { FollowBadge } from "./FollowUps";
 import { Band, WeekStrip } from "./HomeBands";
-import { buildInsights } from "../../lib/smart/insights";
+import { buildInsights } from "../../lib/insights";
 import "../../styles/owner.css";
 
 export default function OwnerHome() {
@@ -36,7 +50,7 @@ export default function OwnerHome() {
   const nav = useNavigate();
   const name = firstName(me?.profile?.fullName ?? "");
   const owner = me?.profile?.fullName || "Owner";
-  const title = name ? `${greeting()}, ${name}` : greeting();
+  const title = name ? `${tx(greeting())}, ${name}` : greeting();
   const settings = (
     <>
       <OutboxButton />
@@ -180,6 +194,7 @@ export default function OwnerHome() {
           <button
             type="button"
             className="nav-collect"
+            aria-keyshortcuts="C"
             onClick={() => {
               haptic();
               setCollecting(true);
@@ -301,7 +316,13 @@ export default function OwnerHome() {
               ) : (
                 <>
                   {ledger.data
-                    ? awaitingRows.slice(0, 3).map((r) => <AwaitingCard key={r.id} row={r} onOpen={() => setCharge({ id: r.id })} />)
+                    ? awaitingRows.length > 0 && (
+                        <Stack label="Payments to confirm" icon={<I.checkCircle style={{ color: "var(--purple)" }} />} className="await-stack">
+                          {awaitingRows.slice(0, 3).map((r) => (
+                            <AwaitingCard key={r.id} row={r} onOpen={() => setCharge({ id: r.id })} />
+                          ))}
+                        </Stack>
+                      )
                     : awaiting.length > 0 && (
                         <div className="list">
                           {awaiting.slice(0, 3).map((c) => (
@@ -780,7 +801,7 @@ function SetupChecklist({ data, ledgerRows }: { data: Dashboard; ledgerRows: num
         </div>
         <div className="hstack mt8" style={{ gap: 10 }}>
           <span className="progress-dots" aria-hidden="true">
-            {steps.map((s, i) => (
+            {steps.map((_, i) => (
               <i key={i} className={i < doneCount ? "on" : ""} />
             ))}
           </span>
@@ -820,7 +841,7 @@ function SetupSteps({ steps, onGo }: { steps: { label: string; sub: string; done
 
 function StatTile({ icon, color, k, v, s, p, onClick }: { icon: IconName; color: string; k: string; v: string; s: string; p?: number; onClick: () => void }) {
   return (
-    <button className="stat stat-btn" onClick={onClick}>
+    <button className="stat stat-btn" style={{ "--tone": color } as CSSProperties} onClick={onClick}>
       <div className="k">
         <Icon name={icon} style={{ color }} /> {k}
       </div>
@@ -838,27 +859,37 @@ function StatTile({ icon, color, k, v, s, p, onClick }: { icon: IconName; color:
 function CollectFab({ onOpen }: { onOpen: () => void }) {
   const t = useT();
   const [compact, setCompact] = useState(false);
+  const [heroInView, setHeroInView] = useState(true);
   useEffect(() => {
     let frame = 0;
     const check = () => {
       frame = 0;
       setCompact(window.scrollY > 24);
+      const hero = document.querySelector(".collect-hero");
+      setHeroInView(hero ? hero.getBoundingClientRect().bottom > 56 : false);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(check);
     };
     check();
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(onScroll);
+    ro?.observe(document.body);
     return () => {
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      ro?.disconnect();
       if (frame) cancelAnimationFrame(frame);
     };
   }, []);
   return createPortal(
     <button
       type="button"
-      className={`fab ${compact ? "compact" : ""}`}
+      className={`fab ${compact ? "compact" : ""} ${heroInView ? "" : "shown"}`}
+      tabIndex={heroInView ? -1 : undefined}
       aria-label={t("Collect")}
+      aria-keyshortcuts="C"
       onClick={onOpen}
       onPointerDown={() => prefetch("/api/ledger")}
     >

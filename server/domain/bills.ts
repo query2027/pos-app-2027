@@ -1,6 +1,5 @@
 import { aiConfigured, defaultModel, partialReader, runVision } from "../core/ai.ts";
-import { env } from "../core/env.ts";
-import { todayIST } from "../core/util.ts";
+import { env, todayIST } from "../core/util.ts";
 import { cleanProofDate } from "./proofs.ts";
 import { cleanLine } from "../../shared/validate.ts";
 

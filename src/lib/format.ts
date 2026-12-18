@@ -1,8 +1,8 @@
 import { parseAmount, phoneE164 } from "../../shared/validate.ts";
 import { getLocale, intlLocale, tr, type Locale } from "./i18n.ts";
-import { rupees } from "../../shared/format.ts";
+import { ordinal, rupees } from "../../shared/format.ts";
 
-export { firstName, ordinal, rupees } from "../../shared/format.ts";
+export { addDays, firstName, rupees } from "../../shared/format.ts";
 
 export function parseRentAmount(input: string, minimum = 0): number | null {
   const r = parseAmount(input, {
@@ -46,20 +46,30 @@ export function todayISO() {
 export function daysFromToday(d: string) {
   return Math.round((Date.parse(d) - Date.parse(todayISO())) / 86400000);
 }
-export function relTime(iso: string | Date) {
+export function relTime(iso: string | Date, locale: Locale = getLocale()) {
   const t = typeof iso === "string" ? Date.parse(iso) : iso.getTime();
   const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 60) return "Just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
-  return dateLabel(new Date(t).toISOString(), true);
+  if (s < 60) return tr("Just now", undefined, locale);
+  if (s < 3600) return tr("{n}m ago", { n: Math.floor(s / 60) }, locale);
+  if (s < 86400) return tr("{n}h ago", { n: Math.floor(s / 3600) }, locale);
+  if (s < 86400 * 7) return tr("{n}d ago", { n: Math.floor(s / 86400) }, locale);
+  return dateLabel(new Date(t).toISOString(), true, locale);
 }
-export function activityLabel(lastActiveAt: string | null | undefined, devices: number) {
-  if (!lastActiveAt) return devices ? "Signed in" : "Not signed in";
-  const r = relTime(lastActiveAt);
-  const when = r === "Just now" ? "Active just now" : /ago$/.test(r) ? `Active ${r}` : `Last active ${r}`;
-  return devices ? when : `${when} · signed out`;
+export function activityLabel(lastActiveAt: string | null | undefined, devices: number, locale: Locale = getLocale()) {
+  if (!lastActiveAt) return tr(devices ? "Signed in" : "Not signed in", undefined, locale);
+  const t = Date.parse(lastActiveAt);
+  const age = Math.max(0, (Date.now() - t) / 1000);
+  const when =
+    age < 60
+      ? tr("Active just now", undefined, locale)
+      : tr(age < 86400 * 7 ? "Active {when}" : "Last active {when}", { when: relTime(lastActiveAt, locale) }, locale);
+  return devices ? when : tr("{value} · signed out", { value: when }, locale);
+}
+export function dueDayLabel(day: number, locale: Locale = getLocale()) {
+  return tr("{day} of each month", { day: locale === "hi" ? day : ordinal(day) }, locale);
+}
+export function dueDayShort(day: number, locale: Locale = getLocale()) {
+  return locale === "hi" ? tr("{day} of the month", { day }, locale) : ordinal(day);
 }
 export function greeting() {
   const h = Number(
@@ -80,8 +90,15 @@ export function longToday(locale: Locale = getLocale()) {
   }).format(new Date());
 }
 export function initials(n: string) {
-  const parts = (n || "?").replace(/&/g, " ").split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+  const parts = (n || "")
+    .replace(/\([^)]*\)?|\[[^\]]*\]?/g, " ")
+    .replace(/&/g, " ")
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}\p{M}\p{N}]/gu, ""))
+    .filter(Boolean);
+  const lead = (w: string | undefined) => (w ? ([...w][0] ?? "") : "");
+  const out = lead(parts[0]) + (parts.length > 1 ? lead(parts[parts.length - 1]) : "");
+  return (out || "?").toUpperCase();
 }
 const AV: [string, string][] = [
   ["#ff885e", "#ff516a"],

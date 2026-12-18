@@ -2,12 +2,11 @@ import { useMemo, useState } from "react";
 import { useApi } from "../../lib/api";
 import { dateLabel, monthLabel, rupees, batchNote } from "../../lib/format";
 import type { LedgerRow, Payment, TenantHome } from "../../lib/types";
-import { Empty, ErrorState, Page, Row, Section, Sheet, Skeleton, StatusPill } from "../../components/kit";
+import { Empty, ErrorState, Page, Row, Section, Sheet, Skeleton, StatusPill, ProofChip } from "../../components/kit";
 import { I, Icon, type IconName } from "../../components/icons";
 import { PdfButton, receiptPath, useTenantDocuments } from "../tools/TenantDocs";
-import { ProofChip } from "../../components/ProofChip";
 import "../../styles/tenant.css";
-import { intlLocale, useLocale, useT } from "../../lib/i18n";
+import { intlLocale, tr, useLocale, useT } from "../../lib/i18n";
 import { MARK_LABEL, onTimeStreak } from "../../lib/streak";
 
 export const METHOD: Record<string, { label: string; icon: IconName; bg: string }> = {
@@ -156,11 +155,11 @@ function OnTimeCard({ ledger }: { ledger: LedgerRow[] }) {
 function summary(r: LedgerRow) {
   if (r.status === "paid") {
     const last = r.payments.filter((p) => p.status === "confirmed").sort((a, b) => b.paidOn.localeCompare(a.paidOn))[0];
-    return last ? `Paid ${dateLabel(last.paidOn)}` : "Paid";
+    return last ? tr("Paid {date}", { date: dateLabel(last.paidOn) }) : tr("Paid");
   }
-  if (r.status === "awaiting") return `${rupees(r.pending)} awaiting confirmation`;
-  if (r.paid > 0) return `${rupees(r.paid)} paid · ${rupees(r.balance)} left`;
-  return `Due ${dateLabel(r.dueDate)}`;
+  if (r.status === "awaiting") return tr("{amount} awaiting confirmation", { amount: rupees(r.pending) });
+  if (r.paid > 0) return tr("{paid} paid · {left} left", { paid: rupees(r.paid), left: rupees(r.balance) });
+  return tr("Due {date}", { date: dateLabel(r.dueDate) });
 }
 
 function ChargeDetail({ c }: { c: LedgerRow }) {

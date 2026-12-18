@@ -111,11 +111,11 @@ export default function Units() {
                   return (
                     <div className="row" key={u.id} style={{ padding: 0 }}>
                       {t ? (
-                        <button type="button" className="row" style={{ flex: 1, minWidth: 0 }} onClick={() => nav(`/tenants/${t.tenantId}`)}>
+                        <button type="button" className="row unit-row" style={{ flex: 1, minWidth: 0 }} onClick={() => nav(`/tenants/${t.tenantId}`)}>
                           {main}
                         </button>
                       ) : (
-                        <div className="row" style={{ flex: 1, minWidth: 0 }}>
+                        <div className="row unit-row" style={{ flex: 1, minWidth: 0 }}>
                           {main}
                           <span className="pill gray">{tx("Vacant")}</span>
                         </div>

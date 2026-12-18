@@ -1,24 +1,31 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../../lib/auth";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { authMessage, requireSupabase, supabaseSignOut } from "../../lib/supabase";
 import { passwordProblem } from "../../../shared/validate";
+import { phoneLabel, relTime } from "../../lib/format";
+import { phoneE164 } from "../../../shared/validate";
 import { deviceInfo, deviceLabel } from "../../lib/device";
-import { relTime } from "../../lib/format";
 import { validUpiId } from "../../lib/links";
+import { disablePush, enablePush, needsInstallForPush, pushState, type PushState } from "../../lib/push";
+import type { PanResponse } from "../../lib/types";
 import { useInstall } from "../../lib/ui/install";
 import { getPerfPref, setPerfPref, type PerfPref } from "../../lib/ui/perf";
-import { Field, FormError, Page, Row, Section, Segmented, Sheet, Spinner, useToast } from "../../components/kit";
+import { getDisplay, setDisplay, type DisplayPrefs, getImmersivePref, immersiveSupported, setImmersivePref, type ImmersivePref } from "../../lib/ui/chrome";
+import { getGestures, setGestures, useGestures, type GesturePrefs } from "../../lib/ui/gestures";
+import { getSound, play, setSound, type SoundPrefs, type SoundVolume } from "../../lib/ui/sound";
+import { getLocale, LOCALES, setLocale, tr, useLocale, useT, type Locale } from "../../lib/i18n";
+import { Field, FormError, Page, Row, Section, Segmented, Sheet, Spinner, Toggle, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { openQuickSearch } from "../../components/QuickSearch";
-import PanSection from "./settings/PanSection";
-import NotificationSection from "./settings/NotificationSection";
-import LanguageSection from "./settings/LanguageSection";
-import DisplaySection from "./settings/DisplaySection";
 import { UpdateStatusCard } from "../../components/UpdateCards";
-import SoundSection from "./settings/SoundSection";
-import GestureSection from "./settings/GestureSection";
-import { useT } from "../../lib/i18n";
+
+const samePhone = (input: string, saved: string | null | undefined) => {
+  const a = input.trim();
+  const b = (saved ?? "").trim();
+  return a === b || (!!a && phoneE164(a) === phoneE164(b) && phoneE164(a) !== null);
+};
 
 const ROLE_LABEL = {
   owner: "Owner",
@@ -34,7 +41,7 @@ export default function Settings() {
   const profile = me?.profile;
   const role = profile?.role ?? "owner";
   const [fullName, setFullName] = useState(profile?.fullName ?? "");
-  const [phone, setPhone] = useState(profile?.phone ?? "");
+  const [phone, setPhone] = useState(phoneLabel(profile?.phone));
   const [upiId, setUpiId] = useState(profile?.upiId ?? "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -46,12 +53,12 @@ export default function Settings() {
 
   useEffect(() => {
     setFullName(profile?.fullName ?? "");
-    setPhone(profile?.phone ?? "");
+    setPhone(phoneLabel(profile?.phone));
     setUpiId(profile?.upiId ?? "");
   }, [profile?.fullName, profile?.phone, profile?.upiId]);
 
   const dirty =
-    fullName.trim() !== (profile?.fullName ?? "") || phone.trim() !== (profile?.phone ?? "") || (role === "owner" && upiId.trim() !== (profile?.upiId ?? ""));
+    fullName.trim() !== (profile?.fullName ?? "") || !samePhone(phone, profile?.phone) || (role === "owner" && upiId.trim() !== (profile?.upiId ?? ""));
 
   const upiValid = !upiId.trim() || validUpiId(upiId);
 
@@ -88,7 +95,6 @@ export default function Settings() {
   }
 
   async function signOutEverywhere() {
-    if (!everywhere) return setEverywhere(true);
     setSigningOut(true);
     try {
       await api("/api/account/signout-all", { method: "POST" });
@@ -133,24 +139,21 @@ export default function Settings() {
         )}
       </Section>
 
-      <Section
-        title="Security"
-        footer={
-          everywhere
-            ? tx("Tap again to sign out on every phone and computer, including this one.")
-            : tx("Signing out everywhere helps if you lost a phone or signed in on someone else's.")
-        }
-      >
+      <Section title="Security" footer={tx("Signing out everywhere helps if you lost a phone or signed in on someone else's.")}>
         <div className="list icons">
           <Row icon="key" iconBg="var(--orange)" title="Change password" chevron onClick={() => setPwOpen(true)} />
-          <Row
-            icon="lock"
-            iconBg="var(--red)"
-            title={everywhere ? tx("Tap again to confirm") : tx("Sign out everywhere")}
-            danger={everywhere}
-            onClick={signOutEverywhere}
-          />
+          <Row icon="lock" iconBg="var(--red)" title="Sign out everywhere" danger onClick={() => setEverywhere(true)} />
         </div>
+        <Alert
+          open={everywhere}
+          title="Sign out everywhere?"
+          message="Every phone and computer is signed out, including this one. Each needs your password to get back in."
+          onClose={() => setEverywhere(false)}
+          actions={[
+            { label: "Cancel", tone: "cancel", run: () => setEverywhere(false) },
+            { label: "Sign out", tone: "destructive", busy: signingOut, run: () => void signOutEverywhere() },
+          ]}
+        />
       </Section>
 
       <DevicesSection />
@@ -300,10 +303,7 @@ interface DeviceSession {
 }
 
 const SESSIONS_KEY = "/api/account/sessions";
-const ago = (t: string) => {
-  const r = relTime(t);
-  return r === "Just now" ? "just now" : r;
-};
+const ago = (t: string) => (Date.now() - Date.parse(t) < 60_000 ? tr("just now") : relTime(t));
 
 function DevicesSection() {
   const tx = useT();
@@ -313,14 +313,18 @@ function DevicesSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const others = data?.filter((d) => !d.current).length ?? 0;
 
+  const asking = data?.find((d) => d.id === confirming) ?? null;
+  const lastAsked = useRef<DeviceSession | null>(null);
+  if (asking) lastAsked.current = asking;
+  const shown = asking ?? lastAsked.current;
+
   async function signOutDevice(d: DeviceSession) {
-    if (confirming !== d.id) return setConfirming(d.id);
     setBusy(d.id);
     try {
       await api(`${SESSIONS_KEY}/${encodeURIComponent(d.id)}`, {
         method: "DELETE",
       });
-      toast(`Signed out ${deviceInfo(d.userAgent).device}`);
+      toast(tr("Signed out {device}", { device: tr(deviceInfo(d.userAgent).device) }));
       invalidate(SESSIONS_KEY);
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't sign out that device.", "alert");
@@ -331,16 +335,7 @@ function DevicesSection() {
   }
 
   return (
-    <Section
-      title="Signed-in devices"
-      footer={
-        confirming
-          ? tx("Tap the device again to sign it out. It will need your password to get back in.")
-          : others
-            ? tx("Don't recognise a device? Sign it out, then change your password.")
-            : undefined
-      }
-    >
+    <Section title="Signed-in devices" footer={others ? tx("Don't recognise a device? Sign it out, then change your password.") : undefined}>
       <div className="list icons">
         {loading ? (
           <div className="row center">
@@ -351,22 +346,31 @@ function DevicesSection() {
         ) : (
           data.map((d) => {
             const info = deviceInfo(d.userAgent);
-            const when = d.current ? "This device" : `Last active ${ago(d.seenAt)}`;
+            const when = d.current ? tx("This device") : tx("Last active {when}", { when: ago(d.seenAt) });
             return (
               <Row
                 key={d.id}
                 icon={info.mobile ? "device" : "laptop"}
                 iconBg={d.current ? "var(--green)" : "var(--label-2)"}
-                title={confirming === d.id ? tx("Tap again to sign out") : deviceLabel(d.userAgent)}
-                sub={[when, d.location, `signed in ${ago(d.createdAt)}`].filter(Boolean).join(" · ")}
-                danger={confirming === d.id}
+                title={deviceLabel(d.userAgent)}
+                sub={[when, d.location, tx("signed in {when}", { when: ago(d.createdAt) })].filter(Boolean).join(" · ")}
                 end={busy === d.id ? <Spinner /> : undefined}
-                onClick={d.current || busy ? undefined : () => signOutDevice(d)}
+                onClick={d.current || busy ? undefined : () => setConfirming(d.id)}
               />
             );
           })
         )}
       </div>
+      <Alert
+        open={!!asking}
+        title={shown ? tx("Sign out {device}?", { device: deviceLabel(shown.userAgent) }) : ""}
+        message="It will need your password to get back in."
+        onClose={() => setConfirming(null)}
+        actions={[
+          { label: "Cancel", tone: "cancel", run: () => setConfirming(null) },
+          { label: "Sign out", tone: "destructive", busy: !!asking && busy === asking.id, run: () => asking && void signOutDevice(asking) },
+        ]}
+      />
     </Section>
   );
 }
@@ -451,6 +455,416 @@ function PasswordSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <button className="btn mt12" onClick={save} disabled={busy}>
           {busy ? <Spinner /> : t("Change password")}
         </button>
+      </Section>
+    </Sheet>
+  );
+}
+
+const PAN_RE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+
+function PanSection() {
+  const t = useT();
+  const { me } = useAuth();
+  const role = me?.profile?.role;
+  const allowed = role === "owner" || role === "tenant";
+  const { data } = useApi<PanResponse>(allowed ? "/api/pan" : null);
+  const toast = useToast();
+  const [pan, setPan] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    if (data) setPan(data.pan);
+  }, [data]);
+  if (!allowed || !data) return null;
+
+  const clean = pan.toUpperCase().replace(/\s/g, "");
+  const dirty = clean !== data.pan;
+
+  async function save() {
+    if (clean && !PAN_RE.test(clean)) return setErr("Enter a valid PAN, like ABCDE1234F.");
+    setBusy(true);
+    setErr("");
+    try {
+      await api("/api/pan", { method: "PATCH", body: { pan: clean } });
+      invalidate("/api/pan");
+      toast(clean ? "PAN saved" : "PAN removed");
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : "Couldn't save the PAN.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section
+      title="PAN for HRA"
+      footer={
+        role === "owner"
+          ? t("Printed on rent receipts and statements. Tenants paying more than ₹1 lakh a year need the landlord's PAN to claim HRA.")
+          : t("Printed on your rent statements. Only you and your owner can see it.")
+      }
+    >
+      <div className="list">
+        <Field label="PAN" value={pan} onChange={(v) => setPan(v.toUpperCase())} placeholder="ABCDE1234F" maxLength={10} autoComplete="off" />
+      </div>
+      <FormError text={err} />
+      {dirty && (
+        <button className="btn mt12" onClick={save} disabled={busy}>
+          {busy ? <Spinner /> : t("Save PAN")}
+        </button>
+      )}
+    </Section>
+  );
+}
+
+function NotificationSection() {
+  const t = useT();
+  const toast = useToast();
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState<"" | "toggle" | "test">("");
+
+  useEffect(() => {
+    let alive = true;
+    pushState().then((s) => alive && setState(s));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function toggle(on: boolean) {
+    setBusy("toggle");
+    try {
+      const s = on ? await enablePush() : await disablePush();
+      setState(s);
+      if (on && s === "on") toast("Notifications are on for this device");
+      else if (on && s === "denied") toast("Notifications are blocked in this browser's settings.", "alert");
+      else if (!on) toast("Notifications are off for this device");
+    } catch (e) {
+      toast(e instanceof ApiError || e instanceof Error ? e.message : "Couldn't change notifications.", "alert");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function test() {
+    setBusy("test");
+    try {
+      const r = await api<{ devices: number; sent: number }>("/api/push/test", {
+        method: "POST",
+      });
+      toast(r.sent ? "Test sent. It should arrive in a moment." : "Added to your inbox. Push isn't on for any device yet.");
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Couldn't send a test.", "alert");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const footer =
+    state === "unsupported"
+      ? needsInstallForPush()
+        ? "On iPhone and iPad, add pOS to your Home Screen first (Share → Add to Home Screen), then turn notifications on from there."
+        : "This browser can't show push notifications. Everything still arrives in your inbox."
+      : state === "denied"
+        ? "Notifications are blocked for pOS in this browser. Allow them in the browser's site settings, then come back."
+        : "Payments, requests, lease reminders and settlements. Each device you turn this on for gets them.";
+
+  return (
+    <Section title="Notifications" footer={footer}>
+      <div className="list icons">
+        <Row icon="inbox" iconBg="var(--accent)" title="Inbox" chevron to="/notifications" />
+      </div>
+      <div className="list mt12">
+        {state === null ? (
+          <div className="row">
+            <span className="grow">
+              <span className="title">{t("Push on this device")}</span>
+            </span>
+            <span className="end">
+              <Spinner size={18} />
+            </span>
+          </div>
+        ) : (
+          <Toggle
+            label="Push on this device"
+            sub={
+              busy === "toggle"
+                ? t("Working…")
+                : state === "on"
+                  ? t("On")
+                  : state === "denied"
+                    ? t("Blocked")
+                    : state === "unsupported"
+                      ? t("Not available")
+                      : t("Off")
+            }
+            checked={state === "on"}
+            disabled={busy === "toggle" || state === "unsupported" || state === "denied"}
+            onChange={(v) => {
+              if (busy || state === "unsupported" || state === "denied") return;
+              void toggle(v);
+            }}
+          />
+        )}
+        {state === "on" && (
+          <button type="button" className="row" onClick={test} disabled={!!busy}>
+            <span className="grow">
+              <span className="title" style={{ color: "var(--accent-press)" }}>
+                {t("Send a test notification")}
+              </span>
+            </span>
+            <span className="end">{busy === "test" && <Spinner size={18} />}</span>
+          </button>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+function LanguageSection() {
+  const { me, refresh } = useAuth();
+  const locale = useLocale();
+  const t = useT();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!me?.profile) return null;
+
+  async function choose(next: Locale) {
+    const before = getLocale();
+    if (next === before || busy) return;
+    setLocale(next);
+    setBusy(true);
+    try {
+      await api("/api/profile", { method: "PATCH", body: { locale: next } });
+      await refresh();
+    } catch (e) {
+      setLocale(before);
+      toast(
+        e instanceof ApiError && e.status === 0 ? "You're offline. Try again when you're back online." : "Couldn't change the language. Try again.",
+        "alert",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title={t("Language")} footer={t("Screens, buttons and messages use this language. Receipts and statements stay in English.")}>
+      <Segmented label={t("Language")} value={locale} onChange={choose} options={LOCALES} />
+    </Section>
+  );
+}
+
+function DisplaySection() {
+  const t = useT();
+  const [p, setP] = useState<DisplayPrefs>(getDisplay);
+  const set = (patch: Partial<DisplayPrefs>) => setP(setDisplay(patch));
+  const [bars, setBars] = useState<ImmersivePref>(getImmersivePref);
+  return (
+    <Section title="Display & accessibility" footer="Saved on this device. Bigger text scales every screen, receipts and amounts included.">
+      <div className="display-group">
+        <span className="display-label">{t("Theme")}</span>
+        <Segmented
+          label="Theme"
+          value={p.theme}
+          onChange={(theme) => set({ theme })}
+          options={[
+            { value: "auto", label: "Auto" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+        />
+      </div>
+      <div className="display-group">
+        <span className="display-label">{t("Text size")}</span>
+        <Segmented
+          label="Text size"
+          value={p.text}
+          onChange={(text) => set({ text })}
+          options={[
+            { value: "default", label: "Default" },
+            { value: "large", label: "Large" },
+            { value: "larger", label: "Larger" },
+          ]}
+        />
+      </div>
+      {immersiveSupported() && (
+        <div className="display-group">
+          <span className="display-label">{t("Android navigation bar")}</span>
+          <Segmented
+            label="Android navigation bar"
+            value={bars}
+            onChange={(v) => {
+              setBars(v);
+              setImmersivePref(v);
+            }}
+            options={[
+              { value: "auto", label: "Auto" },
+              { value: "on", label: "Hide" },
+              { value: "off", label: "Show" },
+            ]}
+          />
+          <span className="t-foot c2 display-hint">
+            {t(
+              "Auto and Show keep Android's navigation bar on screen, light or dark with the theme. Hide removes it; swipe up from the bottom edge to bring it back for a moment.",
+            )}
+          </span>
+        </div>
+      )}
+      <div className="list mt12">
+        <Toggle
+          label="Higher contrast"
+          sub="Darker secondary text, visible borders and underlined links"
+          checked={p.contrast}
+          onChange={(contrast) => set({ contrast })}
+        />
+        <Toggle
+          label="Reduce motion"
+          sub="Turns off sliding sheets and animated effects"
+          checked={p.reduceMotion}
+          onChange={(reduceMotion) => set({ reduceMotion })}
+        />
+      </div>
+    </Section>
+  );
+}
+
+function SoundSection() {
+  const t = useT();
+  const [p, setP] = useState<SoundPrefs>(getSound);
+  const set = (patch: Partial<SoundPrefs>) => setP(setSound(patch));
+  return (
+    <Section title="Sounds" footer="Saved on this device. On iPhone, sounds follow the silent switch and never pause your music.">
+      <div className="list">
+        <Toggle
+          label="UI sounds"
+          sub="Soft clicks, a chime when something is saved and a cash-register ding when rent comes in"
+          checked={p.on}
+          onChange={(on) => {
+            set({ on });
+            if (on) play("success");
+          }}
+        />
+      </div>
+      {p.on && (
+        <>
+          <div className="display-group">
+            <span className="display-label">{t("Volume")}</span>
+            <Segmented<SoundVolume>
+              label="Volume"
+              value={p.volume}
+              onChange={(volume) => {
+                set({ volume });
+                setTimeout(() => play("notify"), 90);
+              }}
+              options={[
+                { value: "soft", label: "Soft" },
+                { value: "medium", label: "Medium" },
+                { value: "loud", label: "Loud" },
+              ]}
+            />
+          </div>
+          <button type="button" className="btn tinted md mt12" data-sound="off" onClick={() => play("money")}>
+            {t("Play a sample")}
+          </button>
+        </>
+      )}
+    </Section>
+  );
+}
+
+function GestureSection() {
+  const t = useT();
+  const g = useGestures();
+  const [guide, setGuide] = useState(false);
+  const set = (patch: Partial<GesturePrefs>) => setGestures({ ...getGestures(), ...patch });
+  return (
+    <Section title="Gestures" footer="Saved on this device. Every gesture also has a button, so nothing needs one.">
+      <div className="list">
+        <Toggle
+          label="Swipe from the edge to go back"
+          sub="Drag from the left edge of a screen to go back to the last one"
+          checked={g.edgeBack}
+          onChange={(edgeBack) => set({ edgeBack })}
+        />
+        <Toggle
+          label="Swipe between tabs"
+          sub="Swipe left or right on Home, Rent, Tenants and the other tabs"
+          checked={g.tabSwipe}
+          onChange={(tabSwipe) => set({ tabSwipe })}
+        />
+        <Toggle
+          label="Swipe rows for quick actions"
+          sub="Swipe right to record a payment, left to remind or call"
+          checked={g.rowSwipe}
+          onChange={(rowSwipe) => set({ rowSwipe })}
+        />
+        <Toggle
+          label="Hold a row for more"
+          sub="Press and hold a tenant or a rent line to see all its actions"
+          checked={g.longPress}
+          onChange={(longPress) => set({ longPress })}
+        />
+      </div>
+      <button type="button" className="btn tinted md mt12" onClick={() => setGuide(true)}>
+        {t("See all gestures")}
+      </button>
+      <GestureGuide open={guide} onClose={() => setGuide(false)} />
+    </Section>
+  );
+}
+
+const DEMOS: { pad: string; title: string; text: string }[] = [
+  {
+    pad: "edge",
+    title: "Go back",
+    text: "Drag from the left edge of any screen with a back button.",
+  },
+  {
+    pad: "tabs",
+    title: "Next tab",
+    text: "Swipe sideways on a tab screen to move to the tab beside it.",
+  },
+  {
+    pad: "row",
+    title: "Quick actions",
+    text: "On Rent and Tenants, swipe a row left to remind or call, right to record a payment. Swipe all the way to do it at once.",
+  },
+  {
+    pad: "hold",
+    title: "Hold for more",
+    text: "Press and hold a row to see every action, like copying a phone number.",
+  },
+  {
+    pad: "pull",
+    title: "Refresh",
+    text: "Pull down at the top of a tab screen to check for the newest numbers.",
+  },
+  {
+    pad: "pinch",
+    title: "Zoom photos",
+    text: "Pinch or double-tap a payment screenshot or repair photo to zoom. Swipe down to close it.",
+  },
+];
+
+function GestureGuide({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT();
+  return (
+    <Sheet open={open} onClose={onClose} title="Gestures">
+      <Section footer="Prefer the keyboard? Press / or Ctrl K anywhere and type a command like “call Ravi”.">
+        <div className="list">
+          {DEMOS.map((d) => (
+            <div className="gesture-demo" key={d.pad}>
+              <span className={`gesture-pad ${d.pad}`} aria-hidden="true" />
+              <span>
+                <span className="t-headline" style={{ display: "block" }}>
+                  {t(d.title)}
+                </span>
+                <span className="t-sub c2">{t(d.text)}</span>
+              </span>
+            </div>
+          ))}
+        </div>
       </Section>
     </Sheet>
   );

@@ -3,7 +3,7 @@ import { Icon, I, type IconName } from "./icons";
 import { Spinner } from "./kit";
 import { trNode, useLocale, useT } from "../lib/i18n";
 import { haptic } from "../lib/ui/perf";
-import { useSwipeDismiss } from "../lib/ui/swipeDismiss";
+import { useSwipeDismiss } from "../lib/ui/gestures";
 
 export type CardArt =
   | "update"

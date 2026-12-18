@@ -23,6 +23,7 @@ import {
   useToast,
 } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { InviteResult, inviteUrl } from "./InviteResult";
 import { InviteQrPanel } from "./InviteQr";
 import { ResetLinkSheet, type Person } from "./ResetLinkSheet";
@@ -80,8 +81,10 @@ export default function Invites() {
     if (params.get("new")) setParams({}, { replace: true });
   };
 
+  const [revokeBusy, setRevokeBusy] = useState(false);
+
   async function revoke(id: number) {
-    if (revoking !== id) return setRevoking(id);
+    setRevokeBusy(true);
     try {
       await api(`/api/invites/${id}`, { method: "DELETE" });
       invalidate("/api/invites", "/api/tenants");
@@ -89,6 +92,7 @@ export default function Invites() {
     } catch (e) {
       toast(e instanceof ApiError ? e.message : "Couldn't revoke it", "alert");
     } finally {
+      setRevokeBusy(false);
       setRevoking(null);
     }
   }
@@ -123,7 +127,7 @@ export default function Invites() {
                 <Section title="Waiting to join" footer="Invites expire after 7 days and lock after 5 wrong PINs.">
                   <div className="list">
                     {pending.map((i) => (
-                      <div className="row" key={i.id}>
+                      <div className="row invite-row" key={i.id}>
                         <Avatar name={i.name || "?"} />
                         <span className="grow">
                           <span className="title" style={{ display: "block" }}>
@@ -158,7 +162,7 @@ export default function Invites() {
                           <button
                             className="circle-btn plain"
                             aria-label={tx("Revoke invite")}
-                            onClick={() => revoke(i.id)}
+                            onClick={() => setRevoking(i.id)}
                             style={{
                               color: revoking === i.id ? "var(--red-text)" : "var(--label-2)",
                             }}
@@ -169,7 +173,16 @@ export default function Invites() {
                       </div>
                     ))}
                   </div>
-                  {revoking && <div className="confirm-text">{tx("Tap the bin again to revoke. The link and PIN stop working.")}</div>}
+                  <Alert
+                    open={revoking !== null}
+                    title="Revoke this invite?"
+                    message="The link and PIN stop working straight away."
+                    onClose={() => setRevoking(null)}
+                    actions={[
+                      { label: "Cancel", tone: "cancel", run: () => setRevoking(null) },
+                      { label: "Revoke", tone: "destructive", busy: revokeBusy, run: () => revoking !== null && void revoke(revoking) },
+                    ]}
+                  />
                 </Section>
               )}
               <Section

@@ -1,4 +1,4 @@
-import { env } from "./env.ts";
+import { env } from "./util.ts";
 
 export interface SupabaseUser {
   id: string;
@@ -78,7 +78,6 @@ export async function recoveryToken(email: string): Promise<string | null> {
 const bucket = () => env("SUPABASE_STORAGE_BUCKET") ?? "photos";
 const objectUrl = (key: string) => `${supabaseUrl()}/storage/v1/object/${encodeURIComponent(bucket())}/${key.split("/").map(encodeURIComponent).join("/")}`;
 
-// Local demo mode keeps photos in the database; there is no storage service to talk to.
 export const storageConfigured = () => adminConfigured() && !env("LOCAL_AUTH");
 
 export async function storagePut(key: string, bytes: ArrayBuffer, contentType: string): Promise<void> {

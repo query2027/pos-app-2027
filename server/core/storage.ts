@@ -29,7 +29,7 @@ function fromBase64(text: string): Uint8Array {
   return out;
 }
 
-export async function putPhoto(key: string, bytes: ArrayBuffer, _meta: Record<string, string> = {}): Promise<void> {
+export async function putPhoto(key: string, bytes: ArrayBuffer): Promise<void> {
   if (bytes.byteLength > MAX_PHOTO_BYTES) throw new Error("photo too large");
   if (storageConfigured()) {
     const type = detectImageMime(bytes) ?? "application/octet-stream";

@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import postgres from "postgres";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { SQL } from "drizzle-orm";
-import { env } from "../core/env.ts";
+import { env } from "../core/util.ts";
 
 type Sql = postgres.Sql;
 type TxSql = postgres.TransactionSql;
@@ -88,7 +88,7 @@ export async function withRequestClient<T>(hyperdriveUrl: string | undefined, fn
 }
 
 function connectionString(): string {
-  const url = env("DATABASE_URL") ?? env("POSTGRES_URL") ?? env("SUPABASE_DB_URL");
+  const url = env("DATABASE_URL") ?? env("SUPABASE_DB_URL");
   if (!url) throw new Error("DATABASE_URL is not set (the Supabase Postgres connection string).");
   return cleanDatabaseUrl(url);
 }
@@ -179,7 +179,6 @@ export async function lockRows(table: string, ids: number[]) {
   await tx.unsafe(`select id from "${table.replace(/"/g, "")}" where id = any($1::int[]) order by id for update`, [ids] as never);
 }
 
-/** Node runtime: one long-lived pool shared by every request, instead of a client per request. */
 export function useSharedPool() {
   const url = connectionString();
   setClient(postgres(url, clientOptions(url, Number(env("DATABASE_POOL_MAX")) || 5)));

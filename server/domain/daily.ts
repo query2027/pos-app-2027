@@ -9,9 +9,8 @@ import { applyLateFees } from "./fees.ts";
 import { generateRecurringExpenses } from "./recurring.ts";
 import { sendPendingPushes } from "./notifications.ts";
 import { runInsightAlerts } from "./insights.ts";
-import { pruneRateLimits } from "../core/rateLimit.ts";
-import { todayIST } from "../core/util.ts";
-import { env } from "../core/env.ts";
+import { pruneRateLimits } from "../core/http.ts";
+import { todayIST, env } from "../core/util.ts";
 
 export async function reminderQueue(ownerId: string) {
   const f = await flow(ownerId, "rent_reminders");

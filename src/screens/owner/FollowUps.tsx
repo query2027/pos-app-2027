@@ -8,15 +8,20 @@ import { haptic } from "../../lib/ui/perf";
 import type { FollowKind, FollowUp, FollowUpsResponse } from "../../lib/types";
 import { Field, FormError, Section, Sheet, Skeleton, Spinner, useToast } from "../../components/kit";
 import { I, Icon } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import "../../styles/owner.css";
 
 export function FollowBadge({ f }: { f: FollowUp | null | undefined }) {
   const b = followBadge(f);
   if (!b) return null;
+  const [lead, ...rest] = b.text.split(" · ");
   return (
     <span className={`follow-badge ${b.tone}`}>
-      <Icon name={b.icon} />
-      {b.text}
+      <span className="fb-lead">
+        <Icon name={b.icon} />
+        {lead}
+      </span>
+      {rest.length > 0 && <span className="fb-date">{rest.join(" · ")}</span>}
     </span>
   );
 }
@@ -219,8 +224,10 @@ export function FollowUpSection({ chargeId, tenantName, balance }: { chargeId: n
   const [removing, setRemoving] = useState<number | null>(null);
   const notes = data?.notes ?? [];
 
+  const [busyRemove, setBusyRemove] = useState(false);
+
   async function remove(id: number) {
-    if (removing !== id) return setRemoving(id);
+    setBusyRemove(true);
     try {
       await api(`/api/followups/${id}`, { method: "DELETE" });
       refreshFollowUps();
@@ -229,6 +236,7 @@ export function FollowUpSection({ chargeId, tenantName, balance }: { chargeId: n
     } catch (e) {
       toast(e instanceof ApiError ? e.message : t("Couldn't remove it"), "alert");
     } finally {
+      setBusyRemove(false);
       setRemoving(null);
     }
   }
@@ -287,14 +295,8 @@ export function FollowUpSection({ chargeId, tenantName, balance }: { chargeId: n
                       {n.byName ? ` · ${n.byName}` : ""}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className={`follow-del ${removing === n.id ? "armed" : ""}`}
-                    aria-label={removing === n.id ? t("Tap again to remove") : t("Remove")}
-                    onClick={() => void remove(n.id)}
-                    onBlur={() => setRemoving((r) => (r === n.id ? null : r))}
-                  >
-                    {removing === n.id ? t("Remove?") : <I.x />}
+                  <button type="button" className={`follow-del ${removing === n.id ? "armed" : ""}`} aria-label={t("Remove")} onClick={() => setRemoving(n.id)}>
+                    <I.x />
                   </button>
                 </li>
               ))}
@@ -310,6 +312,16 @@ export function FollowUpSection({ chargeId, tenantName, balance }: { chargeId: n
           )}
         </>
       )}
+      <Alert
+        open={removing !== null}
+        title="Remove this follow-up?"
+        message="It comes off the timeline, along with any date it set."
+        onClose={() => setRemoving(null)}
+        actions={[
+          { label: "Cancel", tone: "cancel", run: () => setRemoving(null) },
+          { label: "Remove", tone: "destructive", busy: busyRemove, run: () => removing !== null && void remove(removing) },
+        ]}
+      />
       <LogFollowUpSheet
         target={logging ? { ids: [chargeId], tenantName, balance } : null}
         initialKind={logging ?? "promise"}

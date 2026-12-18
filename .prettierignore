@@ -7,5 +7,5 @@ drizzle/**/snapshot.json
 drizzle/**/migration.sql
 public/icons/
 public/img/
-*.md
 release/
+data/

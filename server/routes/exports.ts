@@ -27,7 +27,7 @@ import {
   units,
 } from "../db/index.ts";
 import { actorOf, roles, type Env } from "../core/auth.ts";
-import { rateLimit } from "../core/rateLimit.ts";
+import { rateLimit } from "../core/http.ts";
 import { todayIST } from "../core/util.ts";
 import { logActivity } from "../domain/data.ts";
 import { restoreBackup, RestoreError, workspaceIsEmpty } from "../domain/restore.ts";

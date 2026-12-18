@@ -24,6 +24,7 @@ import {
   useToast,
 } from "../../components/kit";
 import { I } from "../../components/icons";
+import { Stack } from "../../components/Stack";
 import { Swipeable, type RowAction } from "../../components/Swipeable";
 import { haptic } from "../../lib/ui/perf";
 import { PhotoGrid, usePhotos } from "../../components/PhotoPicker";
@@ -64,6 +65,15 @@ export default function Requests() {
     setTab(v);
   };
   const rows = (data ?? []).filter((r) => r.status === tab);
+  const urgent = tab === "done" ? [] : rows.filter((r) => r.priority === "high");
+  const pile = urgent.length > 1 ? urgent : [];
+  const listRows = pile.length ? rows.filter((r) => r.priority !== "high") : rows;
+  const line = (r: RequestListItem) =>
+    role === "tenant" ? (
+      <RequestButton key={r.id} r={r} role={role} onOpen={() => nav(`/requests/${r.id}`)} />
+    ) : (
+      <RequestLine key={r.id} r={r} role={role} meId={me?.profile?.id ?? ""} onOpen={() => nav(`/requests/${r.id}`)} />
+    );
   const mineAssigned =
     role === "staff" ? (data ?? []).filter((r) => r.status !== "done" && r.assignedName && r.assignedName === me?.profile?.fullName).length : 0;
 
@@ -132,17 +142,24 @@ export default function Requests() {
           }
         />
       ) : (
-        <Section>
-          <div className="list">
-            {rows.map((r) =>
-              role === "tenant" ? (
-                <RequestButton key={r.id} r={r} role={role} onOpen={() => nav(`/requests/${r.id}`)} />
-              ) : (
-                <RequestLine key={r.id} r={r} role={role} meId={me?.profile?.id ?? ""} onOpen={() => nav(`/requests/${r.id}`)} />
-              ),
-            )}
-          </div>
-        </Section>
+        <>
+          {pile.length > 0 && (
+            <Section className="span-all stack-section">
+              <Stack label="Urgent" icon={<I.alert style={{ color: "var(--red)" }} />}>
+                {pile.map((r) => (
+                  <div className="list" key={r.id}>
+                    {line(r)}
+                  </div>
+                ))}
+              </Stack>
+            </Section>
+          )}
+          {listRows.length > 0 && (
+            <Section className="span-all">
+              <div className="list">{listRows.map(line)}</div>
+            </Section>
+          )}
+        </>
       )}
       <NewRequestSheet
         open={creating}

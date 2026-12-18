@@ -1,18 +1,14 @@
 import { api, invalidate } from "./api";
-import { dateLabel, firstName, monthLabel, rupees, todayISO } from "./format";
+import { addDays, dateLabel, firstName, monthLabel, rupees, todayISO } from "./format";
 import { reminderText, upcomingReminderText } from "./links";
 import { tr } from "./i18n";
 import type { FollowKind, FollowUp, LedgerRow } from "./types";
 import type { IconName } from "../components/icons";
 
-function addDaysISO(d: string, n: number) {
-  return new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
-}
-
 export function dayLabel(d: string, today = todayISO()) {
   if (d === today) return tr("Today");
-  if (d === addDaysISO(today, 1)) return tr("Tomorrow");
-  if (d === addDaysISO(today, -1)) return tr("Yesterday");
+  if (d === addDays(today, 1)) return tr("Tomorrow");
+  if (d === addDays(today, -1)) return tr("Yesterday");
   const wd = new Intl.DateTimeFormat("en-IN", {
     weekday: "short",
     timeZone: "UTC",
@@ -32,9 +28,9 @@ export function quickDates(today = todayISO(), withToday = true): { value: strin
     if (!out.some((o) => o.value === value)) out.push({ value, label });
   };
   if (withToday) add(today, tr("Today"));
-  add(addDaysISO(today, 1), tr("Tomorrow"));
-  add(addDaysISO(today, 3), tr("In 3 days"));
-  add(addDaysISO(today, 7), tr("In a week"));
+  add(addDays(today, 1), tr("Tomorrow"));
+  add(addDays(today, 3), tr("In 3 days"));
+  add(addDays(today, 7), tr("In a week"));
   for (const n of [1, 5, 10]) {
     const d = nextDayOfMonth(today, n);
     add(d, dateLabel(d));

@@ -12,6 +12,7 @@ import {
 } from "../../lib/sync/outbox";
 import { Empty, Page, Section, Spinner, useToast } from "../../components/kit";
 import { Icon, type IconName } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 
 function ago(ms: number, locale: string) {
   const s = Math.round((ms - Date.now()) / 1000);
@@ -155,11 +156,11 @@ function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useTo
   }
 
   async function discard() {
-    if (!confirm) return setConfirm(true);
     await run(async () => {
       await discardEntry(e.key);
       toast(t("Entry discarded"));
     });
+    setConfirm(false);
   }
 
   const photos = e.photos.length + e.photoKeys.length;
@@ -206,11 +207,21 @@ function EntryRow({ e, toast }: { e: OutboxEntry; toast: ReturnType<typeof useTo
             <button className="btn gray sm auto" disabled={busy} onClick={() => run(() => retryEntry(e.key))}>
               {t("Try again")}
             </button>
-            <button className="btn plain sm auto outbox-discard" disabled={busy} onClick={discard}>
-              {confirm ? t("Tap again to discard") : t("Discard")}
+            <button className="btn plain sm auto outbox-discard" disabled={busy} onClick={() => setConfirm(true)}>
+              {t("Discard")}
             </button>
           </span>
         )}
+        <Alert
+          open={confirm}
+          title="Discard this entry?"
+          message="It hasn't reached the server, so it's lost from this phone for good."
+          onClose={() => setConfirm(false)}
+          actions={[
+            { label: "Cancel", tone: "cancel", run: () => setConfirm(false) },
+            { label: "Discard", tone: "destructive", busy, run: () => void discard() },
+          ]}
+        />
       </span>
       <span className="end">{e.state === "syncing" ? <Spinner size={16} /> : <span className={`pill ${s.pill}`}>{t(s.label)}</span>}</span>
     </div>

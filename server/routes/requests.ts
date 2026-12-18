@@ -1,16 +1,14 @@
 import type { Hono, Context } from "hono";
 import { and, eq, inArray, desc, or } from "drizzle-orm";
 import { db, profiles, maintenanceRequests, requestComments } from "../db/index.ts";
-import { actorOf, roles, type Env } from "../core/auth.ts";
-import { canCommentOnRequest, canReadRequest, type Actor } from "../core/access.ts";
+import { actorOf, roles, type Env, canCommentOnRequest, canReadRequest, type Actor } from "../core/auth.ts";
 import { ensureCharges, loadWorkspace, logActivity } from "../domain/data.ts";
 import { body, ownedPhotoKeys, secret, signKeys, validPhotoKey } from "../core/http.ts";
 import { assistantThrottle, SLOW_DOWN } from "./smart.ts";
 import { cleanLang, requestSummary } from "../domain/assistant.ts";
 import { announce, workspaceManagers, type NotifyInput } from "../domain/notifications.ts";
-import { isClientKeyConflict, KEY_TAKEN, offlineKey } from "../core/idempotency.ts";
+import { isClientKeyConflict, KEY_TAKEN, offlineKey, cleanStr, oneOf, signPath, todayIST, idParam } from "../core/util.ts";
 import { clip } from "../../shared/validate.ts";
-import { cleanStr, oneOf, signPath, todayIST, idParam } from "../core/util.ts";
 
 async function requestScope(a: Actor) {
   const ws = await loadWorkspace(a.ownerId);

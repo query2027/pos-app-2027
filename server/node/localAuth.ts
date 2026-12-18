@@ -4,11 +4,6 @@ import { rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { MIN_PASSWORD } from "../../shared/validate.ts";
 
-// A small stand-in for Supabase Auth (GoTrue), used by the local demo mode so nothing touches a real
-// Supabase project. It speaks just enough of the API for @supabase/supabase-js and for server/core/supabase.ts:
-// sign up, sign in, refresh, user lookup, password change, sign out, password-reset links and admin link
-// generation. Accounts are confirmed immediately and no email is ever sent. Users live in data/auth-users.json.
-
 interface LocalUser {
   id: string;
   email: string;
@@ -195,7 +190,7 @@ export function createLocalAuth(options: { dir: string; jwtSecret: string; servi
     }
 
     if (path === "/auth/v1/logout" && method === "POST") return new Response(null, { status: 204 });
-    if (path === "/auth/v1/recover" && method === "POST") return json({}); // no email is ever sent in local mode
+    if (path === "/auth/v1/recover" && method === "POST") return json({});
 
     if (path === "/auth/v1/verify" && method === "POST") {
       const b = await readBody(req);

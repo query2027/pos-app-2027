@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ApiError, sharePdf, useApi } from "../../lib/api";
-import { dateLabel, ordinal, rupees } from "../../lib/format";
+import { dateLabel, dueDayLabel, rupees } from "../../lib/format";
 import type { LeaseResponse } from "../../lib/types";
 import { Empty, ErrorState, Page, Row, Section, SkeletonPage, Spinner, useToast } from "../../components/kit";
 import { I } from "../../components/icons";
@@ -70,13 +70,13 @@ export default function Lease() {
       <Section title="Current terms">
         <div className="list icons">
           <Row icon="rupee" iconBg="var(--green)" title="Monthly rent" value={<span className="num">{rupees(tn.rent)}</span>} />
-          <Row icon="calendar" iconBg="var(--orange)" title="Due day" value={`${ordinal(tn.dueDay)} of each month`} />
+          <Row icon="calendar" iconBg="var(--orange)" title="Due day" value={dueDayLabel(tn.dueDay)} />
           <Row icon="wallet" iconBg="var(--indigo)" title="Deposit" value={<span className="num">{rupees(tn.deposit)}</span>} />
           <Row
             icon="key"
             iconBg="var(--teal)"
             title="Lease"
-            value={`${dateLabel(tn.startDate, true)} – ${tn.endDate ? dateLabel(tn.endDate, true) : "ongoing"}`}
+            value={`${dateLabel(tn.startDate, true)} – ${tn.endDate ? dateLabel(tn.endDate, true) : tx("ongoing")}`}
           />
           {tn.moveOutDate && <Row icon="out" iconBg="var(--purple, var(--indigo))" title="Moving out" value={dateLabel(tn.moveOutDate, true)} />}
         </div>
@@ -103,7 +103,10 @@ export default function Lease() {
             ))}
             {s.advanceUnused > 0 && <Row title="Rent paid for months after move-out" value={<span className="num">+{rupees(s.advanceUnused)}</span>} />}
             {s.refundAmount > 0 && (
-              <Row title="Refund status" value={s.refundStatus === "paid" ? `Paid ${s.refundPaidOn ? dateLabel(s.refundPaidOn, true) : ""}` : "Pending"} />
+              <Row
+                title="Refund status"
+                value={s.refundStatus === "paid" ? (s.refundPaidOn ? tx("Paid {date}", { date: dateLabel(s.refundPaidOn, true) }) : tx("Paid")) : tx("Pending")}
+              />
             )}
           </div>
           <button className="btn tinted md mt12" onClick={statement} disabled={busy}>

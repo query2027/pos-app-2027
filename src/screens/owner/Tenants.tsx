@@ -59,7 +59,7 @@ export default function Tenants() {
         data
           ? tx("{n} active{value}", {
               n: data.filter((t) => t.active).length,
-              value: owed ? ` · ${rupees(owed)} outstanding` : "",
+              value: owed ? ` · ${tx("{amount} outstanding", { amount: rupees(owed) })}` : "",
             })
           : undefined
       }
@@ -101,7 +101,7 @@ export default function Tenants() {
       ) : (
         <>
           {active.length > 0 && (
-            <Section title={past.length ? tx("Current") : undefined}>
+            <Section title={past.length ? tx("Current") : undefined} className="span-all">
               <div className="list dense">
                 {active.map((t) => (
                   <TenantLine key={t.id} t={t} onOpen={() => nav(`/tenants/${t.id}`)} />
@@ -110,7 +110,7 @@ export default function Tenants() {
             </Section>
           )}
           {past.length > 0 && (
-            <Section title="Past tenants">
+            <Section title="Past tenants" className="span-all">
               <div className="list dense">
                 {past.map((t) => (
                   <TenantLine key={t.id} t={t} onOpen={() => nav(`/tenants/${t.id}`)} />

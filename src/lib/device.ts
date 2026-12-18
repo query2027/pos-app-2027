@@ -1,3 +1,5 @@
+import { tr } from "./i18n.ts";
+
 interface DeviceInfo {
   device: string;
   browser: string;
@@ -29,5 +31,6 @@ export function deviceInfo(ua: string | null | undefined): DeviceInfo {
 
 export function deviceLabel(ua: string | null | undefined): string {
   const d = deviceInfo(ua);
-  return d.browser ? `${d.device} · ${d.browser}` : d.device;
+  const device = tr(d.device);
+  return d.browser ? `${device} · ${d.browser}` : device;
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseAmount } from "../../../shared/validate";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import { api, ApiError, invalidate, useApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { dateLabel, firstName, monthLabel, rupees, todayISO } from "../../lib/format";
@@ -22,6 +22,7 @@ import {
   useToast,
 } from "../../components/kit";
 import { I, type IconName } from "../../components/icons";
+import { Alert } from "../../components/Alert";
 import { OutboxNote } from "../../components/OutboxButton";
 import { Swipeable, type RowAction } from "../../components/Swipeable";
 import { useT } from "../../lib/i18n";
@@ -58,7 +59,6 @@ export default function Expenses() {
     setOpen(r);
   };
   const [prop, setProp] = useState(0);
-  const nav = useNavigate();
   const [preset] = useState(() => ({
     property: Number(params.get("property")) || 0,
     note: params.get("note") ?? "",
@@ -275,7 +275,12 @@ function ExpenseButton({ r, onOpen, showBy, dupe }: { r: ExpenseRow; onOpen: () 
       icon={c.icon}
       iconBg={c.bg}
       title={r.note || r.category}
-      sub={[r.category !== (r.note || r.category) ? r.category : "", r.propertyName, dateLabel(r.date), showBy ? `by ${firstName(r.submittedByName)}` : ""]
+      sub={[
+        r.category !== (r.note || r.category) ? t(r.category) : "",
+        r.propertyName,
+        dateLabel(r.date),
+        showBy ? t("by {name}", { name: firstName(r.submittedByName) }) : "",
+      ]
         .filter(Boolean)
         .join(" · ")}
       end={
@@ -489,7 +494,6 @@ function ExpenseSheet({ row, askRemove = false, onClose, isOwner }: { row: Expen
 
   async function act(kind: "approve" | "delete") {
     if (!r) return;
-    if (kind === "delete" && !confirm) return setConfirm(true);
     setBusy(kind);
     setErr("");
     try {
@@ -502,6 +506,7 @@ function ExpenseSheet({ row, askRemove = false, onClose, isOwner }: { row: Expen
       onClose();
     } catch (e) {
       setErr(e instanceof ApiError ? e.message : "That didn't work.");
+      setConfirm(false);
     } finally {
       setBusy("");
     }
@@ -548,16 +553,8 @@ function ExpenseSheet({ row, askRemove = false, onClose, isOwner }: { row: Expen
                 </button>
               )}
               {canDelete && (
-                <button className="btn danger" onClick={() => act("delete")} disabled={!!busy}>
-                  {busy === "delete" ? (
-                    <Spinner />
-                  ) : confirm ? (
-                    t("Tap again to remove")
-                  ) : (
-                    <>
-                      <I.trash /> {t("Remove")}
-                    </>
-                  )}
+                <button className="btn danger" onClick={() => setConfirm(true)} disabled={!!busy}>
+                  <I.trash /> {t("Remove")}
                 </button>
               )}
               {!canDelete && <div className="t-foot c2 center-text">{t("Approved entries can only be changed by the owner.")}</div>}
@@ -565,6 +562,16 @@ function ExpenseSheet({ row, askRemove = false, onClose, isOwner }: { row: Expen
           </Section>
         </>
       )}
+      <Alert
+        open={confirm && canDelete}
+        title="Remove this expense?"
+        message={r?.approved ? "It comes off your spending totals and reports." : "The entry is removed for everyone."}
+        onClose={() => setConfirm(false)}
+        actions={[
+          { label: "Cancel", tone: "cancel", run: () => setConfirm(false) },
+          { label: "Remove", tone: "destructive", busy: busy === "delete", run: () => void act("delete") },
+        ]}
+      />
     </Sheet>
   );
 }

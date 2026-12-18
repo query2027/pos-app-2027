@@ -1,8 +1,7 @@
 import type { Context, Hono } from "hono";
 import { and, eq } from "drizzle-orm";
 import { db, settlementDeductions, settlements, tenancies } from "../db/index.ts";
-import { actorOf, roles, type Env } from "../core/auth.ts";
-import type { Actor } from "../core/access.ts";
+import { actorOf, roles, type Env, type Actor } from "../core/auth.ts";
 import { body } from "../core/http.ts";
 import { tenancyDatesProblem } from "../../shared/validate.ts";
 import { addDays, addMonths, cleanDate, cleanInt, cleanStr, defaultLeaseEnd, dueDateFor, monthOf, oneOf, todayIST, idParam } from "../core/util.ts";
